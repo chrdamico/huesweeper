@@ -6,7 +6,7 @@ import { generatePuzzle, verifyPuzzle } from '../public/js/generator.js';
 import { hashString } from '../public/js/rng.js';
 import { effort } from './difficulty-report.mjs';
 
-const KEEP = ['w', 'h', 'c', 'nb', 'wrap', 'sym', 'shapes', 'inv', 'tally', 'sol', 'kind', 'tl', 'level'];
+const KEEP = ['w', 'h', 'c', 'nb', 'wrap', 'sym', 'shapes', 'inv', 'tally', 'sol', 'kind', 'tl', 'level', 'reg', 'rc', 'rg', 'tw', 'no22', 'conn'];
 const pick = (p, extra) => Object.assign(Object.fromEntries(KEEP.filter((k) => p[k] !== undefined).map((k) => [k, p[k]])), extra);
 const CANDIDATES = 8;
 

@@ -200,8 +200,13 @@ function worldSolved(w) {
   return CAMPAIGN[w].filter((p) => db.done[p.id]).length;
 }
 
+function prereq(w) {
+  const after = WORLDS[w].after;
+  return after != null ? WORLD_INDEX.get(after) : w - 1;
+}
+
 function worldUnlocked(w) {
-  return !!db.settings.unlockAll || w === 0 || worldSolved(w - 1) >= WORLD_UNLOCK;
+  return !!db.settings.unlockAll || w === 0 || worldSolved(prereq(w)) >= WORLD_UNLOCK;
 }
 
 const LEVEL_INDEX = new Map();
@@ -327,7 +332,7 @@ function campaignScreen() {
     const len = CAMPAIGN[w].length;
     html += `<button class="world-card ${open ? '' : 'locked'}" ${open ? `data-go="${worldRoute(w)}"` : 'disabled'} style="--wc:var(--c${w % 4});--wt:var(--t${w % 4})">
       <span class="w-num">${open ? w + 1 : icon('lock')}</span>
-      <span class="w-body"><b>${W.name}</b><small>${open ? W.tagline : `Solve ${WORLD_UNLOCK} in ${WORLDS[w - 1].name} to unlock`}</small>
+      <span class="w-body"><b>${W.name}</b><small>${open ? W.tagline : `Solve ${WORLD_UNLOCK} in ${WORLDS[prereq(w)].name} to unlock`}</small>
         <span class="bar"><i style="width:${(n / len) * 100}%"></i></span></span>
       <span class="w-count">${n === len ? icon('check') : `${n}/${len}`}</span>
     </button>`;
@@ -489,10 +494,10 @@ const SIZES = [
   { id: 'max', label: '15×15', w: 15, h: 15 },
 ];
 
-const ENDLESS_DEFAULT = { size: 'm', diff: 2, c: 2, nb: 'king', sym: '', wrap: false, silent: false, mystery: false, contrast: false, tally: false };
+const ENDLESS_DEFAULT = { size: 'm', diff: 2, c: 2, nb: 'king', sym: '', wrap: false, silent: false, mystery: false, contrast: false, tally: false, regions: false, range: false, twins: false, no22: false, conn: false };
 
-const MECHS = ['classic', 'c3', 'c4', 'mirror', 'rot', 'cross', 'diag', 'knight', 'shapes', 'wrap', 'silent', 'masks', 'contrast', 'tally'];
-const MECH_GROUP = { c3: 'col', c4: 'col', mirror: 'sym', rot: 'sym', cross: 'nb', diag: 'nb', knight: 'nb', shapes: 'nb' };
+const MECHS = ['classic', 'c3', 'c4', 'mirror', 'rot', 'cross', 'diag', 'knight', 'shapes', 'wrap', 'silent', 'masks', 'contrast', 'tally', 'regions', 'sight', 'no22', 'conn', 'range', 'twins'];
+const MECH_GROUP = { c3: 'col', c4: 'col', mirror: 'sym', rot: 'sym', cross: 'nb', diag: 'nb', knight: 'nb', shapes: 'nb', sight: 'nb' };
 const MIX_DEFAULT = { diff: 2, allowed: MECHS.slice(), max: 2 };
 const MIX_SIZES = {
   1: [[5, 5], [6, 6]],
@@ -519,6 +524,7 @@ function applyMech(o, id) {
     c3: { c: 3 }, c4: { c: 4 }, mirror: { sym: 'mirror' }, rot: { sym: 'rot' },
     cross: { nb: 'cross' }, diag: { nb: 'diag' }, knight: { nb: 'knight' }, shapes: { nb: 'mixed' },
     wrap: { wrap: true }, silent: { silent: true }, masks: { mystery: true }, contrast: { contrast: true }, tally: { tally: true },
+    regions: { regions: true }, sight: { nb: 'sight' }, no22: { no22: true }, conn: { conn: true }, range: { range: true }, twins: { twins: true },
   }[id];
   Object.assign(o, set);
 }
@@ -563,6 +569,11 @@ function customParams(o) {
     mystery: o.mystery,
     contrast: o.contrast,
     tally: o.tally,
+    regions: o.regions,
+    range: o.range,
+    twins: o.twins,
+    no22: o.no22,
+    conn: o.conn,
     seed: newSeed(),
     attempts: 6,
   };
@@ -609,7 +620,7 @@ function endlessScreen() {
       <h3>Colours</h3>
       ${seg('c', [[2, 'Two'], [3, 'Three'], [4, 'Four']], o.c)}
       <h3>Numbers count</h3>
-      ${seg('nb', [['king', 'All 8'], ['cross', 'Sides'], ['diag', 'Diagonal'], ['knight', 'Knight'], ['mixed', 'Mixed']], o.nb)}
+      ${seg('nb', [['king', 'All 8'], ['cross', 'Sides'], ['diag', 'Diag'], ['knight', 'Knight'], ['mixed', 'Mixed'], ['sight', 'Sight']], o.nb)}
       <h3>Symmetry</h3>
       ${seg('sym', [['', 'None'], ['mirror', 'Mirror'], ['rot', 'Point']], o.sym)}
       <div class="toggles">
@@ -618,6 +629,11 @@ function endlessScreen() {
         ${toggle('mystery', 'Masks', 'Some numbers hide their colour', o.mystery)}
         ${toggle('contrast', 'Contrast', 'Some numbers count different colours', o.contrast)}
         ${toggle('tally', 'Tallies', 'Row and column totals outside the board', o.tally)}
+        ${toggle('regions', 'Areas', 'Outlined areas with their own totals', o.regions)}
+        ${toggle('range', 'Ranges', 'Some numbers give a range', o.range)}
+        ${toggle('twins', 'Twins', 'Lettered pairs match or differ', o.twins)}
+        ${toggle('no22', 'No squares', 'No 2\u00d72 block of one colour', o.no22)}
+        ${toggle('conn', 'Connected', 'The first colour stays in one piece', o.conn)}
       </div>
     </div>
     <div class="row sticky-actions">
@@ -736,7 +752,7 @@ function howtoScreen() {
       <p class="muted">Every puzzle has one solution, and you never need to guess.</p>
     </div>
     <h3 class="section">Rules you will meet</h3>
-    <div class="rule-list">${['c3', 'mirror', 'rot', 'cross', 'diag', 'silent', 'masks', 'contrast', 'wrap', 'knight', 'c4', 'shapes', 'tally']
+    <div class="rule-list">${['c3', 'mirror', 'rot', 'cross', 'diag', 'silent', 'masks', 'contrast', 'wrap', 'knight', 'c4', 'shapes', 'tally', 'regions', 'sight', 'no22', 'conn', 'range', 'twins']
       .map((r) => `<div class="card rule-item"><div class="rule-demo">${demo(r, cols)}</div><div><h3>${RULE_INFO[r].label}</h3><p>${RULE_INFO[r].desc}</p></div></div>`)
       .join('')}</div>
     <button class="btn primary big" data-go="${CAMPAIGN[0][0].id ? `play/${CAMPAIGN[0][0].id}` : 'campaign'}">${icon('play')}<span>Try the first puzzle</span></button>`,
@@ -1033,19 +1049,22 @@ function onWin(mode, id, puzzle, res, pl) {
   const show = (o) => setTimeout(() => game === g && g && sheet(o), 1400);
   const stats = `<div class="win-stats"><span>${icon('clock')}${fmtTime(res.time)}</span><span>${res.hints ? `${icon('bulb')}${res.hints} hint${res.hints > 1 ? 's' : ''}` : `${icon('star')}No hints`}</span></div>`;
   if (mode === 'campaign') {
-    const wasUnlocked = pl.w + 1 < WORLDS.length && worldUnlocked(pl.w + 1);
+    const before = WORLDS.map((_, w) => worldUnlocked(w));
     recordDone(id, res);
-    const nowUnlocked = pl.w + 1 < WORLDS.length && worldUnlocked(pl.w + 1);
+    const opened = WORLDS.findIndex((_, w) => !before[w] && worldUnlocked(w));
+    const wasUnlocked = opened < 0;
+    const nowUnlocked = true;
     const nl = firstOpen(pl.w, pl.l + 1);
     const next = nl >= 0 ? CAMPAIGN[pl.w][nl] : null;
-    const nextWorld = pl.w + 1 < WORLDS.length && nowUnlocked ? pl.w + 1 : -1;
+    const follow = opened >= 0 ? opened : pl.w + 1 < WORLDS.length && worldUnlocked(pl.w + 1) ? pl.w + 1 : -1;
+    const nextWorld = follow;
     const actions = [{ label: 'Levels', onClick: () => go(worldRoute(pl.w), true) }];
     if (next) actions.push({ label: 'Next level', kind: 'primary', onClick: () => go(`play/${next.id}`, true) });
     else if (nextWorld >= 0) actions.push({ label: 'Next world', kind: 'primary', onClick: () => go(worldRoute(nextWorld), true) });
     else actions.push({ label: 'Campaign', kind: 'primary', onClick: () => go('campaign', true) });
     show({
       title: pickCheer(),
-      html: `${stats}${!wasUnlocked && nowUnlocked ? `<p class="unlock">${icon('lock')} New world unlocked: <b>${WORLDS[pl.w + 1].name}</b></p>` : ''}`,
+      html: `${stats}${!wasUnlocked && nowUnlocked ? `<p class="unlock">${icon('lock')} New world unlocked: <b>${WORLDS[opened].name}</b></p>` : ''}`,
       actions,
       cls: 'win',
     });

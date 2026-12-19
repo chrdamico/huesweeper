@@ -1,4 +1,4 @@
-import { prepare, isEditable, hasClue, shapeAt, CODE_OF_SHAPE } from './board.js';
+import { prepare, isEditable, hasClue, shapeAt, CODE_OF_SHAPE, clueLabel, DIRS4, rayCells, monoBlocks, colourGroups, brokenRules } from './board.js';
 import { hashString } from './rng.js';
 import { buildModel } from './solver.js';
 import { findHint, hintSources, hintLines, hintText } from './hint.js';
@@ -169,6 +169,7 @@ export class Game {
         const sh = shapeAt(this.p, i);
         if (sh !== 'king') sc += ` sh-${CODE_OF_SHAPE[sh]}`;
         if (this.prep.inv[i]) sc += ' inv';
+        if (this.prep.lo[i] !== this.prep.hi[i]) sc += ' rng';
       }
       this.staticCls.push(sc);
     }
@@ -179,6 +180,7 @@ export class Game {
       const el = document.createElement('div');
       el.dataset.i = i;
       el.innerHTML = '<div class="tile"></div><i class="sym"></i><span class="num"></span><span class="notes"><i></i><i></i><i></i><i></i></span>';
+      this.decorate(el, i);
       this.cells.push(el);
       frag.appendChild(el);
     }
@@ -196,6 +198,37 @@ export class Game {
     b.addEventListener('pointerup', (e) => this.up(e));
     b.addEventListener('pointercancel', (e) => this.up(e, true));
     b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  decorate(el, i) {
+    const { w, h } = this.p;
+    const prep = this.prep;
+    if (prep.regions) {
+      this.regOf ||= (() => {
+        const of = new Int32Array(this.N);
+        prep.regions.forEach((R, r) => R.cells.forEach((j) => (of[j] = r)));
+        return of;
+      })();
+      this.regEls ||= new Map();
+      const r = this.regOf[i];
+      const x = i % w;
+      const y = (i / w) | 0;
+      const edge = (j, inside) => !inside || this.regOf[j] !== r;
+      const cls = [edge(i - w, y > 0) && 'bt', edge(i + 1, x < w - 1) && 'br', edge(i + w, y < h - 1) && 'bb', edge(i - 1, x > 0) && 'bl'].filter(Boolean).join(' ');
+      el.insertAdjacentHTML('beforeend', `<u class="rb ${cls}"></u>`);
+      const R = prep.regions[r];
+      if (R.shown && R.cells[0] === i) {
+        el.insertAdjacentHTML('beforeend', `<b class="rbadge" data-c="${R.k}"><span>${R.n}</span></b>`);
+        this.regEls.set(`g${r}`, el.lastChild);
+      }
+    }
+    if (prep.twins) {
+      const t = prep.twins.find((q) => q.a === i || q.b === i);
+      if (t) {
+        el.insertAdjacentHTML('beforeend', `<b class="tw ${t.same ? 'same' : 'diff'}">${t.id}</b>`);
+        (this.twEls ||= new Map()).set(i, el.lastChild);
+      }
+    }
   }
 
   buildTallies() {
@@ -652,7 +685,9 @@ export class Game {
     if (v >= 0) el.dataset.c = v;
     else delete el.dataset.c;
     const num = el.children[2];
-    const txt = hasClue(k) ? String(this.prep.nums[i]) : '';
+    const txt = hasClue(k) ? clueLabel(this.prep, i) : '';
+    if (el._bad) cls += ' bad';
+    el.className = cls;
     if (num.textContent !== txt) num.textContent = txt;
     const nn = v >= 0 ? 0 : this.notes[i];
     const dots = el.children[3].children;
@@ -667,7 +702,23 @@ export class Game {
   clueState(i) {
     const col = this.board[i];
     if (col < 0) return '';
-    const n = this.prep.nums[i];
+    const { lo, hi } = this.prep;
+    if (this.prep.sight) {
+      let mn = 0;
+      let mx = 0;
+      for (const d of DIRS4) {
+        let run = true;
+        for (const j of rayCells(this.p.w, this.p.h, i, d)) {
+          const v = this.board[j];
+          if (v >= 0 && v !== col) break;
+          if (v < 0) run = false;
+          if (run) mn++;
+          mx++;
+        }
+      }
+      if (mn > hi[i] || mx < lo[i]) return 'err';
+      return mn === mx ? 'ok' : '';
+    }
     const inv = this.prep.inv[i] === 1;
     let hit = 0;
     let open = 0;
@@ -676,9 +727,49 @@ export class Game {
       if (v < 0) open++;
       else if ((v === col) !== inv) hit++;
     }
-    if (hit > n || hit + open < n) return 'err';
+    if (hit > hi[i] || hit + open < lo[i]) return 'err';
     if (open === 0) return 'ok';
     return '';
+  }
+
+  refreshExtras(showErr) {
+    const prep = this.prep;
+    if (this.regEls) {
+      for (const [id, el] of this.regEls) {
+        const R = prep.regions[+id.slice(1)];
+        let hit = 0;
+        let open = 0;
+        for (const j of R.cells) {
+          const v = this.board[j];
+          if (v < 0) open++;
+          else if (v === R.k) hit++;
+        }
+        let st = hit > R.n || hit + open < R.n ? 'err' : open === 0 ? 'ok' : '';
+        if (st === 'err' && !showErr) st = '';
+        el.classList.toggle('ok', st === 'ok');
+        el.classList.toggle('err', st === 'err');
+      }
+    }
+    if (this.twEls) {
+      for (const t of prep.twins) {
+        const a = this.board[t.a];
+        const b = this.board[t.b];
+        const bad = showErr && a >= 0 && b >= 0 && (a === b) !== t.same;
+        this.twEls.get(t.a).classList.toggle('err', bad);
+        this.twEls.get(t.b).classList.toggle('err', bad);
+      }
+    }
+    if (prep.blocks) {
+      const bad = new Set();
+      if (showErr) for (const i of monoBlocks(this.board, this.p.w, this.p.h)) for (const j of [i, i + 1, i + this.p.w, i + this.p.w + 1]) bad.add(j);
+      for (let i = 0; i < this.N; i++) {
+        const now = bad.has(i);
+        if (!!this.cells[i]._bad !== now) {
+          this.cells[i]._bad = now;
+          this.updateCell(i);
+        }
+      }
+    }
   }
 
   refreshTallies(showErr) {
@@ -703,6 +794,7 @@ export class Game {
   refreshClues() {
     const showErr = this.opts.settings.errors;
     this.refreshTallies(showErr);
+    this.refreshExtras(showErr);
     for (let i = 0; i < this.N; i++) {
       if (!hasClue(this.kind[i])) continue;
       let st = this.clueState(i);
@@ -754,12 +846,19 @@ export class Game {
     this.boardEl.classList.remove('shake');
     void this.boardEl.offsetWidth;
     this.boardEl.classList.add('shake');
-    this.setMsg(
-      this.opts.settings.errors
-        ? 'Not quite. Some numbers don’t add up yet; look for the red ones.'
-        : 'Not quite. Something doesn’t add up yet.',
-      'warn',
-    );
+    const broken = brokenRules(this.prep, this.kind, this.board, this.p.tl);
+    const why = broken.includes('block')
+      ? 'Not quite. Somewhere a 2\u00d72 square is all one colour.'
+      : broken.includes('conn') && !broken.includes('clue')
+        ? `Not quite. The ${swatch(0)} cells are not all in one piece.`
+        : broken.includes('twin')
+          ? 'Not quite. A lettered pair breaks its rule.'
+          : broken.includes('region') && !broken.includes('clue')
+            ? 'Not quite. An area doesn\u2019t have its total.'
+            : this.opts.settings.errors
+              ? 'Not quite. Some numbers don\u2019t add up yet; look for the red ones.'
+              : 'Not quite. Something doesn\u2019t add up yet.';
+    this.setMsg(why, 'warn');
   }
 
   win() {
@@ -816,7 +915,7 @@ export class Game {
     const srcs = h.type === 'wrong' ? [] : hintSources(h);
     this.hintCells = [h.cell, ...srcs];
     this.showCell(h.cell);
-    this.hintTal = h.type === 'wrong' || !this.talEls ? [] : hintLines(h).map((id) => this.talEls.get(id)).filter(Boolean);
+    this.hintTal = h.type === 'wrong' ? [] : hintLines(h).map((id) => this.talEls?.get(id) || this.regEls?.get(id)).filter(Boolean);
     for (const el of this.hintTal) el.classList.add('hint-src');
     this.cells[h.cell]._hint = h.type === 'wrong' ? 'hint-wrong' : 'hint-target';
     this.cells[h.cell].style.setProperty('--hc', `var(--c${h.color ?? 0})`);

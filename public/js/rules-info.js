@@ -51,6 +51,30 @@ export const RULE_INFO = {
     label: 'Tallies',
     desc: 'Numbers outside the board count the cells of the first colour in that row or column. Tap one to light up its line.',
   },
+  regions: {
+    label: 'Areas',
+    desc: 'The board is cut into outlined areas. The small coloured number in an area\u2019s corner says exactly how many cells of that colour the area holds. Areas without a number can hold anything.',
+  },
+  sight: {
+    label: 'Sight',
+    desc: 'A number looks up, down, left and right. It counts the cells of its own colour it can see in a straight line before another colour blocks the view.',
+  },
+  no22: {
+    label: 'No squares',
+    desc: 'No 2\u00d72 square may be a single colour, anywhere on the board.',
+  },
+  conn: {
+    label: 'Connected',
+    desc: 'All cells of the first colour must form one connected piece, touching side to side (not diagonally).',
+  },
+  range: {
+    label: 'Ranges',
+    desc: 'Some clues show a range such as 2\u20134 instead of one number. The true count lies in that range, ends included.',
+  },
+  twins: {
+    label: 'Twins',
+    desc: 'Two cells with the same letter are linked. A round badge means they have the same colour. A square badge with a slash means their colours differ.',
+  },
   wrap: {
     label: 'Wrap',
     desc: 'The board wraps around. The left edge touches the right edge, and the top edge touches the bottom.',
@@ -67,6 +91,12 @@ export function rulesOf(p) {
   if (p.nb === 'knight') out.push('knight');
   if (p.nb === 'diag') out.push('diag');
   if (p.nb === 'mixed') out.push('shapes');
+  if (p.nb === 'sight') out.push('sight');
+  if (p.reg && p.rc && /[0-9]/.test(p.rc)) out.push('regions');
+  if (p.no22) out.push('no22');
+  if (p.conn) out.push('conn');
+  if (p.rg && [...p.kind].some((k, i) => (k === 'g' || k === 'm') && p.rg[i] !== '.')) out.push('range');
+  if (p.tw) out.push('twins');
   if (p.wrap) out.push('wrap');
   if (p.tally && (!p.tl || p.tl.includes('1'))) out.push('tally');
   if (p.inv && [...p.kind].some((k, i) => (k === 'g' || k === 'm') && p.inv[i] === '1')) out.push('contrast');

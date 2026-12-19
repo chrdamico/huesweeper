@@ -14,7 +14,7 @@ export function miniBoard({ w, colors, cells, size = 18, gap = 2, axis = null, c
       if (cell.inset) k.push('inset');
       if (cell.tal) k.push('tal');
       if (cell.empty) k.push('empty');
-      return `<i class="${k.join(' ')}"${cell.c >= 0 ? ` data-c="${cell.c}"` : ''}>${cell.n ?? ''}</i>`;
+      return `<i class="${k.join(' ')}"${cell.c >= 0 ? ` data-c="${cell.c}"` : ''}${cell.style ? ` style="${cell.style}"` : ''}>${cell.n ?? ''}</i>`;
     })
     .join('');
   return `<div class="mini ${cls}" style="--w:${w};--mc:${size}px;--mg:${gap}px;${vars}">${body}${axis ? `<b class="m-axis m-${axis}"></b>` : ''}</div>`;
@@ -94,6 +94,43 @@ export function demo(rule, colors) {
         for (let x = 0; x < 3; x++) cells.push({ c: sol[y][x] });
       }
       return miniBoard({ w: 4, colors, cells, size: 24, gap: 3 });
+    }
+    case 'sight': {
+      const sol = parseSol('10110 01011 00010 11001 10110'.replace(/\s/g, ''));
+      const seen = new Set([11, 13, 7]);
+      const cells = Array.from(sol, (c, i) => ({ c, src: i === 12, n: i === 12 ? 3 : undefined, hl: seen.has(i), dim: i !== 12 && !seen.has(i) }));
+      return miniBoard({ w: 5, colors, cells, size: 20, gap: 3 });
+    }
+    case 'regions': {
+      const sol = [0, 1, 1, 0, 0, 1, 1, 1, 0];
+      const reg = [0, 0, 1, 0, 1, 1, 2, 2, 1];
+      const tint = ['rgba(127,127,127,0.0)', 'rgba(127,127,127,0.0)', 'rgba(127,127,127,0.0)'];
+      const cells = sol.map((c, i) => {
+        const x = i % 3;
+        const y = (i / 3) | 0;
+        const e = (j, ok) => (!ok || reg[j] !== reg[i] ? '2px solid var(--ink)' : '2px solid transparent');
+        return { c, n: i === 0 ? '2' : i === 2 ? '3' : '', style: `border-top:${e(i - 3, y > 0)};border-right:${e(i + 1, x < 2)};border-bottom:${e(i + 3, y < 2)};border-left:${e(i - 1, x > 0)};border-radius:0;background-clip:padding-box;font-size:11px;${tint[reg[i]] ? '' : ''}` };
+      });
+      return miniBoard({ w: 3, colors, cells, size: 28, gap: 0 });
+    }
+    case 'no22': {
+      const cells = [0, 0, 1, 0, 1, 1, 1, 0, 0].map((c) => ({ c }));
+      return miniBoard({ w: 3, colors, cells, size: 26, gap: 3 });
+    }
+    case 'conn': {
+      const cells = [0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0].map((c) => ({ c, dim: c !== 0 }));
+      return miniBoard({ w: 4, colors, cells, size: 22, gap: 3 });
+    }
+    case 'range': {
+      const sol = [0, 1, 1, 1, 0, 0, 1, 1, 0];
+      const cells = sol.map((c, i) => ({ c, src: i === 4, hl: i !== 4, n: i === 4 ? '<span style="font-size:0.7em">2\u20134</span>' : undefined }));
+      return miniBoard({ w: 3, colors, cells, size: 26, gap: 3 });
+    }
+    case 'twins': {
+      const sol = [0, 1, 1, 1, 0, 0, 1, 1, 0];
+      const tag = { 0: 'A', 8: 'A', 2: '<s>B</s>', 3: '', 5: '<s>B</s>' };
+      const cells = sol.map((c, i) => ({ c, n: tag[i] ? `<span style="font-size:0.75em">${tag[i]}</span>` : undefined, hl: !!tag[i], dim: !tag[i] }));
+      return miniBoard({ w: 3, colors, cells, size: 26, gap: 3 });
     }
     default:
       return '';

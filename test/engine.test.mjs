@@ -187,3 +187,41 @@ test('trace records a fixing step for every deduced cell', () => {
     if (p.kind[i] === '.' || p.kind[i] === 'm') assert.ok(fixed.has(i), `cell ${i} fixed by a step`);
   }
 });
+
+import { brokenRules, isEditable } from '../public/js/board.js';
+
+function bruteCount(p) {
+  const prep = prepare(p);
+  const ed = [];
+  const vals = Array.from(prep.sol);
+  for (let i = 0; i < prep.N; i++) if (isEditable(p.kind[i])) ed.push(i);
+  if (ed.length > 20) return null;
+  let n = 0;
+  for (let x = 0; x < p.c ** ed.length; x++) {
+    let y = x;
+    for (const i of ed) {
+      vals[i] = y % p.c;
+      y = (y / p.c) | 0;
+    }
+    if (!brokenRules(prep, p.kind, vals, p.tl).length) n++;
+  }
+  return n;
+}
+
+test('newer rules: generated puzzles have exactly one solution (brute force)', () => {
+  const mixes = [{ regions: true }, { nb: 'sight' }, { no22: true }, { conn: true }, { range: true }, { twins: true }, { regions: true, no22: true }, { nb: 'sight', conn: true }, { range: true, twins: true, contrast: true }, { nb: 'sight', mystery: true }];
+  let checked = 0;
+  for (const mix of mixes) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const p = generatePuzzle({ w: 4, h: seed % 2 ? 4 : 5, c: 2, diff: 1 + (seed % 3), ...mix, seed, attempts: 6 });
+      assert.ok(verifyPuzzle(p), JSON.stringify(mix));
+      const prep = prepare(p);
+      assert.deepEqual(brokenRules(prep, p.kind, Array.from(prep.sol), p.tl), []);
+      const n = bruteCount(p);
+      if (n === null) continue;
+      assert.equal(n, 1, `${JSON.stringify(mix)} seed ${seed}`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 30);
+});

@@ -1,4 +1,5 @@
 import { solve } from './solver.js';
+import { clueLabel } from './board.js';
 
 export function findHint(model, prep, board) {
   const { N, sol } = prep;
@@ -27,7 +28,12 @@ export function hintSources(h) {
     case 'fill':
     case 'clear':
     case 'mask':
+    case 'sight':
       return s.src >= 0 ? [s.src] : [];
+    case 'twin':
+      return [s.a, s.b];
+    case 'block':
+      return s.cells;
     case 'pair':
       return [s.srcA, s.srcB].filter((x) => x >= 0);
     case 'sym':
@@ -44,12 +50,12 @@ export function hintLines(h) {
 }
 
 function lineName(tal) {
-  return tal[0] === 'r' ? 'row' : 'column';
+  return tal[0] === 'g' ? 'area' : tal[0] === 'r' ? 'row' : 'column';
 }
 
 export function hintText(h, prep, sw) {
   const s = h.step;
-  const num = (src) => `<b class="hn${prep.inv[src] ? ' inv' : ''}">${prep.nums[src]}</b>`;
+  const num = (src) => `<b class="hn${prep.inv[src] ? ' inv' : ''}">${clueLabel(prep, src)}</b>`;
   const target = h.color == null ? '' : sw(h.color);
   const contrast = s && s.src >= 0 && prep.inv[s.src];
   switch (h.type) {
@@ -65,6 +71,16 @@ export function hintText(h, prep, sw) {
       return `This ${num(s.src)} already has enough ${sw(s.k)} around it, so the rest aren\u2019t ${sw(s.k)}. This one is ${target}.`;
     case 'mask':
       return `This hidden clue ${num(s.src)} can only be ${target}: any other colour breaks its count.`;
+    case 'sight':
+      return `This ${num(s.src)} looks along its row and column. Its count only works out if this cell is ${target}.`;
+    case 'block':
+      return `A 2\u00d72 square can\u2019t be one colour. Three of these are already ${sw(s.k)}, so this one is ${target}.`;
+    case 'twin':
+      return s.same ? `This cell has the same colour as its twin: ${target}.` : `This cell must differ from its twin, so it\u2019s ${target}.`;
+    case 'island':
+      return `This cell could never join the other ${sw(0)} cells, so it isn\u2019t ${sw(0)}. It\u2019s ${target}.`;
+    case 'bridge':
+      return `Without this cell the ${sw(0)} cells would be cut in two, so it must be ${sw(0)}.`;
     case 'pair':
       return `Compare these two clues. The cells they share settle this one: it\u2019s ${target}.`;
     case 'sym':

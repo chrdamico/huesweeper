@@ -19,7 +19,7 @@ const MIXED = [
 
 const cycle = (levels, mixes) => levels.map((l, i) => ({ ...l, ...mixes[i % mixes.length] }));
 
-export const GROUPS = { basics: 'Basics', rules: 'New rules', mixed: 'Mixed worlds' };
+export const GROUPS = { basics: 'Basics', rules: 'New rules', mixed: 'Mixed worlds', fresh: 'More rules' };
 
 export const WORLDS = [
   {
@@ -238,6 +238,77 @@ export const WORLDS = [
       CH(9, 10, { tally: true, contrast: true, mystery: true }),
       CH(10, 12, { c: 3, nb: 'mixed', wrap: true, contrast: true }),
     ],
+  },
+  {
+    key: 20,
+    id: 'regions',
+    group: 'fresh',
+    after: 1,
+    name: 'Districts',
+    tagline: 'Outlined areas with their own totals',
+    rules: { regions: true },
+    intro: 'The board is cut into outlined areas. A small coloured number in an area\u2019s corner says exactly how many cells of that colour the area holds.',
+    levels: GENTLE,
+  },
+  {
+    key: 21,
+    id: 'sight',
+    group: 'fresh',
+    name: 'Lighthouse',
+    tagline: 'Numbers look along their row and column',
+    rules: { nb: 'sight' },
+    intro: 'A number looks up, down, left and right. It counts the cells of its own colour it can see in a straight line before another colour blocks the view.',
+    levels: GENTLE,
+  },
+  {
+    key: 22,
+    id: 'no22',
+    group: 'fresh',
+    name: 'No Squares',
+    tagline: 'No 2\u00d72 block of one colour',
+    rules: { no22: true },
+    intro: 'One extra rule for the whole board: no 2\u00d72 square may be a single colour. Three in a corner force the fourth.',
+    levels: GENTLE,
+  },
+  {
+    key: 23,
+    id: 'conn',
+    group: 'fresh',
+    name: 'Mainland',
+    tagline: 'One colour stays in one piece',
+    rules: { conn: true },
+    intro: 'All cells of the first colour must form one connected piece, touching side to side. No islands, and no cutting the piece in two.',
+    levels: GENTLE,
+  },
+  {
+    key: 24,
+    id: 'range',
+    group: 'fresh',
+    name: 'Roughly',
+    tagline: 'Some numbers give a range',
+    rules: { range: true },
+    intro: 'Some clues show a range such as 2\u20134. The true count is somewhere in that range, ends included.',
+    levels: GENTLE,
+  },
+  {
+    key: 25,
+    id: 'twins',
+    group: 'fresh',
+    name: 'Twins',
+    tagline: 'Lettered pairs match or differ',
+    rules: { twins: true },
+    intro: 'Two cells with the same letter are linked. A round badge means they have the same colour. A square badge with a slash means their colours differ.',
+    levels: GENTLE,
+  },
+  {
+    key: 26,
+    id: 'workshop',
+    group: 'fresh',
+    name: 'Workshop',
+    tagline: 'The newer rules, mixed',
+    rules: {},
+    intro: 'Boards that combine areas, sight lines, no-squares, ranges, twins and the connected colour.',
+    levels: cycle(MIXED, [{ regions: true, no22: true }, { nb: 'sight', twins: true }, { range: true, conn: true }, { regions: true, twins: true, c: 3 }, { no22: true, range: true }, { nb: 'sight', regions: true }]),
   },
 ];
 

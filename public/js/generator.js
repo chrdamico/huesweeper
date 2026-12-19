@@ -1,5 +1,5 @@
 import { mulberry32, shuffle, randInt } from './rng.js';
-import { prepare, symPartner } from './board.js';
+import { prepare, symPartner, monoBlocks, colourGroups } from './board.js';
 import { buildModel, solve } from './solver.js';
 
 export function randomSolution(w, h, c, sym, rng, clump = 0.3) {
@@ -32,6 +32,93 @@ export function randomSolution(w, h, c, sym, rng, clump = 0.3) {
   }
 }
 
+function fixBlocks(s, w, h, c, sym, rng) {
+  for (let pass = 0; pass < 40; pass++) {
+    const bad = monoBlocks(s, w, h);
+    if (!bad.length) return true;
+    for (const i of bad) {
+      const cells = [i, i + 1, i + w, i + w + 1];
+      const v = s[i];
+      if (!cells.every((j) => s[j] === v)) continue;
+      const j = cells[randInt(rng, 4)];
+      s[j] = (v + 1 + randInt(rng, c - 1)) % c;
+      if (sym) s[symPartner(j, w, h, sym)] = s[j];
+    }
+  }
+  return false;
+}
+
+function fixConnected(s, w, h, c, rng) {
+  const groups = colourGroups(s, w, h, 0).sort((a, b) => b.length - a.length);
+  for (const g of groups.slice(1)) for (const j of g) s[j] = 1 + randInt(rng, c - 1);
+}
+
+function specialSolution(w, h, c, sym, rng, clump, no22, conn) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const s = randomSolution(w, h, c, sym, rng, conn ? Math.max(clump, 0.45) : clump);
+    if (conn) fixConnected(s, w, h, c, rng);
+    if (no22 && !fixBlocks(s, w, h, c, sym, rng)) continue;
+    if (conn && colourGroups(s, w, h, 0).length !== 1) continue;
+    if (sym && s.some((v, i) => s[symPartner(i, w, h, sym)] !== v)) continue;
+    const zero = s.filter((v) => v === 0).length;
+    if (zero < (w * h) / (c + 2) || zero > w * h - 3) continue;
+    return s;
+  }
+  return null;
+}
+
+function randomRegions(w, h, rng) {
+  const N = w * h;
+  const R = Math.max(2, Math.min(70, Math.round(N / 5)));
+  const reg = new Int32Array(N).fill(-1);
+  const seeds = shuffle([...Array(N).keys()], rng).slice(0, R);
+  seeds.forEach((i, r) => (reg[i] = r));
+  const frontier = seeds.slice();
+  while (frontier.length) {
+    const t = randInt(rng, frontier.length);
+    const i = frontier[t];
+    const x = i % w;
+    const open = [];
+    if (x > 0 && reg[i - 1] < 0) open.push(i - 1);
+    if (x < w - 1 && reg[i + 1] < 0) open.push(i + 1);
+    if (i >= w && reg[i - w] < 0) open.push(i - w);
+    if (i < N - w && reg[i + w] < 0) open.push(i + w);
+    if (!open.length) {
+      frontier[t] = frontier[frontier.length - 1];
+      frontier.pop();
+      continue;
+    }
+    const j = open[randInt(rng, open.length)];
+    reg[j] = reg[i];
+    frontier.push(j);
+  }
+  return String.fromCharCode(...Array.from(reg, (r) => 48 + r));
+}
+
+function randomTwins(w, h, rng) {
+  const N = w * h;
+  const K = Math.max(2, Math.min(12, Math.round(N / 9)));
+  const order = shuffle([...Array(N).keys()], rng);
+  const used = new Set();
+  const pairs = [];
+  for (const a of order) {
+    if (pairs.length >= K) break;
+    if (used.has(a)) continue;
+    const b = order.find((j) => !used.has(j) && j !== a && Math.max(Math.abs((j % w) - (a % w)), Math.abs(((j / w) | 0) - ((a / w) | 0))) >= 2);
+    if (b === undefined) continue;
+    used.add(a);
+    used.add(b);
+    pairs.push([a, b]);
+  }
+  return pairs;
+}
+
+function randomRanges(N, rng, rate = 0.55) {
+  let out = '';
+  for (let i = 0; i < N; i++) out += rng() < rate ? String(1 + randInt(rng, 5)) : '.';
+  return out;
+}
+
 function carve(prep, opts, rng) {
   const { N, w, h } = prep;
   const { diff, silent, mystery } = opts;
@@ -39,10 +126,19 @@ function carve(prep, opts, rng) {
   const kind = new Array(N).fill('g');
   const tl = tally ? new Array(h + w).fill('1') : null;
   const ok = () => solve(buildModel(prep, kind, tl), { maxLevel: diff }).solved;
-  const order = shuffle([...Array(tally ? N + h + w : N).keys()], rng);
+  const nLines = tally ? h + w : 0;
+  const nReg = prep.regions ? prep.regions.length : 0;
+  const order = shuffle([...Array(N + nLines + nReg).keys()], rng);
   const pm = opts.mysteryRate ?? 0.7;
   const ps = opts.silentRate ?? 0.7;
   for (const i of order) {
+    if (i >= N + nLines) {
+      if (rng() < 0.3) continue;
+      const R = prep.regions[i - N - nLines];
+      R.shown = false;
+      if (!ok()) R.shown = true;
+      continue;
+    }
     if (i >= N) {
       if (rng() < 0.45) continue;
       tl[i - N] = '0';
@@ -118,16 +214,41 @@ export function generatePuzzle(opts) {
     mystery = false,
     contrast = false,
     tally = false,
+    regions = false,
+    range = false,
+    twins = false,
+    no22 = false,
+    conn = false,
     diff = 2,
     seed = 1,
     sol = null,
     attempts = 4,
   } = opts;
+  if (nb === 'sight' && (wrap || contrast)) return generatePuzzle({ ...opts, wrap: false, contrast: false });
+  if (conn && sym) return generatePuzzle({ ...opts, sym: null });
   const rng = mulberry32(seed);
   let best = null;
   for (let a = 0; a < attempts; a++) {
-    const solArr = sol ? Uint8Array.from(sol) : randomSolution(w, h, c, sym, rng, opts.clump ?? 0.3);
+    const special = !sol && (no22 || conn);
+    const solArr = sol ? Uint8Array.from(sol) : special ? specialSolution(w, h, c, sym, rng, opts.clump ?? 0.3, no22, conn) : randomSolution(w, h, c, sym, rng, opts.clump ?? 0.3);
+    if (!solArr) continue;
     const base = { w, h, c, nb, wrap, sym, sol: Array.from(solArr).join('') };
+    if (no22) base.no22 = 1;
+    if (conn) base.conn = 1;
+    if (regions) {
+      base.reg = randomRegions(w, h, rng);
+      const nR = new Set(base.reg).size;
+      base.rc = Array.from({ length: nR }, () => randInt(rng, c)).join('');
+    }
+    if (range && nb !== 'sight') base.rg = randomRanges(w * h, rng);
+    if (twins) {
+      const tw = new Array(w * h).fill('.');
+      randomTwins(w, h, rng).forEach(([a, b], t) => {
+        const ch = String.fromCharCode(97 + t);
+        tw[a] = tw[b] = solArr[a] === solArr[b] ? ch : ch.toUpperCase();
+      });
+      base.tw = tw.join('');
+    }
     if (nb === 'mixed') base.shapes = randomShapes(w * h, rng);
     if (contrast) base.inv = randomInv(w * h, rng);
     if (tally) base.tally = true;
@@ -138,11 +259,15 @@ export function generatePuzzle(opts) {
     const st = stats(kind);
     const contrastUsed = !contrast || kind.some((k, i) => (k === 'g' || k === 'm') && base.inv[i] === '1');
     const tallyUsed = !tally || tl.includes('1');
-    const featureOk = (!silent || st.p > 0) && (!mystery || st.m > 0) && contrastUsed && tallyUsed;
+    if (prep.regions) base.rc = prep.regions.map((R) => (R.shown ? R.k : '-')).join('');
+    const regionUsed = !prep.regions || prep.regions.some((R) => R.shown);
+    const rangeUsed = !base.rg || kind.some((k, i) => (k === 'g' || k === 'm') && prep.lo[i] !== prep.hi[i]);
+    const featureOk = (!silent || st.p > 0) && (!mystery || st.m > 0) && contrastUsed && tallyUsed && regionUsed && rangeUsed;
     const score = (res.level === diff ? 10000 : res.level * 1000) + (featureOk ? 5000 : 0) + st.blank * 10 + st.p + st.m;
     if (!best || score > best.score) best = { score, kind, tl, base, level: res.level, st, featureOk };
     if (res.level === diff && featureOk) break;
   }
+  if (!best) return generatePuzzle({ ...opts, conn: false, no22: false, seed: seed + 1 });
   const p = { ...best.base, kind: best.kind.join(''), diff, level: best.level, seed };
   if (best.tl) p.tl = best.tl.join('');
   if (!p.wrap) delete p.wrap;
