@@ -400,16 +400,21 @@ function worldScreen(key) {
   });
 }
 
+function picRules(g) {
+  const r = rulesOf(g).filter((x) => x !== 'classic' && x !== 'c3' && x !== 'c4').map((x) => RULE_INFO[x].label);
+  return r.length ? r.join(' + ') : `${g.c} colours`;
+}
+
 function galleryScreen() {
   const cards = GALLERY.map((g) => {
     const d = db.done[g.id];
     return `<button class="pic-card ${d ? 'done' : ''}" data-go="play/${g.id}">
-      <span class="pic-frame">${d ? pictureMini(g, g.palette, 12, 1) : silhouetteMini(g, 12, 1)}${d ? '' : '<span class="q">?</span>'}</span>
+      <span class="pic-frame">${d ? pictureMini(g, g.palette, Math.min(12, Math.floor(132 / Math.max(g.w, g.h)) - 1), 1) : silhouetteMini(g, Math.min(12, Math.floor(132 / Math.max(g.w, g.h)) - 1), 1)}${d ? '' : '<span class="q">?</span>'}</span>
       <b>${d ? esc(g.title) : '???'}</b>
-      <small>${g.w}×${g.h} · ${g.c} colours</small>
+      <small>${g.w}×${g.h} · ${picRules(g)}</small>
     </button>`;
   }).join('');
-  screen('gallery', { title: 'Gallery', parent: '' }, `<p class="lead">Each puzzle hides a little picture. Solve it to hang it on the wall.</p><div class="pics">${cards}</div>`);
+  screen('gallery', { title: 'Gallery', parent: '' }, `<p class="lead">Each puzzle hides a little picture. Solve it to hang it on the wall. ${GALLERY.filter((g) => db.done[g.id]).length} of ${GALLERY.length} found.</p><div class="pics">${cards}</div>`);
 }
 
 function dailyScreen() {

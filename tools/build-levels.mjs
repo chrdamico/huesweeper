@@ -54,19 +54,25 @@ const campaign = WORLDS.map((W) => {
 });
 
 const gallery = PICTURES.map((pic) => {
-  if (existing.has(`g-${pic.id}`)) return existing.get(`g-${pic.id}`);
+  const id = `g-${pic.id}`;
+  const was = existing.get(id);
   const sol = pictureSolution(pic);
-  const p = generatePuzzle({
-    w: pic.rows[0].length,
-    h: pic.rows.length,
-    c: pic.key.length,
-    sol,
-    diff: pic.diff,
-    seed: hashString(pic.id),
-    attempts: 16,
-  });
-  if (!verifyPuzzle(p)) throw new Error(`bad ${pic.id}`);
-  return pick(p, { id: `g-${pic.id}`, title: pic.title, palette: pic.palette });
+  if (was && was.sol === sol.join('') && good(was)) return was;
+  replaced.push(`${id} (${was ? 'changed' : 'new'})`);
+  for (let k = 0; k < 40; k++) {
+    const p = generatePuzzle({
+      w: pic.rows[0].length,
+      h: pic.rows.length,
+      c: pic.key.length,
+      sol,
+      diff: pic.diff,
+      seed: hashString(k ? `${pic.id}#${k}` : pic.id),
+      attempts: 16,
+      ...(pic.rules || {}),
+    });
+    if (p.sol === sol.join('') && good(p) && (!pic.rules?.sym || p.sym)) return pick(p, { id, title: pic.title, palette: pic.palette });
+  }
+  throw new Error(`no meaningful puzzle for picture ${pic.id}`);
 });
 
 writeFileSync(file, `export const CAMPAIGN = ${JSON.stringify(campaign)};\nexport const GALLERY = ${JSON.stringify(gallery)};\n`);

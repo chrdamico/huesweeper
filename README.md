@@ -11,7 +11,7 @@ Each number counts how many of its neighbours share the number's own colour. Col
 - **Campaign**: 31 worlds × 60 levels (1,860). Each world is one list sorted from easiest to hardest, from 4×4 up to 15×15. Rules: mirror / point symmetry, 3 and 4 colours, silent givens, masks (hidden colour), contrast (count different colours), cross, diagonal, knight, per-number shapes, row/column tallies, wraparound, plus 6 mixed worlds. Six more rules follow: outlined areas with totals, sight lines, no 2×2 squares, a connected colour, range clues and twin cells. The mixed worlds come last (12 of them). Each world has a *Next unsolved* button and an unsolved-only filter. Worlds unlock after 3 solves; Settings can unlock everything.
 - **Daily**: one seeded puzzle per day (same for everyone), a rule theme per weekday that alternates weekly, streaks, share text.
 - **Endless**: *Quick mix* (difficulty + allowed rules) or *Custom* (exact size up to 15×15, and rules).
-- **Gallery**: 32 picture puzzles that reveal pixel art.
+- **Gallery**: 100 mystery pictures. The first 32 use plain counting with 2 to 4 colours; the other 68 each add a mix of rules (tallies, areas, twins, ranges, masks, sight lines, wraparound and more). Picture sources and a contact-sheet renderer are in `tools/art/`.
 - **Progress safety**: saves only merge (an old window cannot erase progress), a backup copy in storage, and export/import backup codes.
 - Pinch to zoom on the board (two fingers zoom and pan, one finger paints); hints scroll the zoomed board to the cell.
 - Hints that explain the deduction, undo/redo, notes, mistake highlighting, colour-blind symbols, 6 palettes, light/dark theme, sound and haptics.
