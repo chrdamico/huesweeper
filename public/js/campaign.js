@@ -241,6 +241,16 @@ export const WORLDS = [
   },
 ];
 
+export const BASE_LEVELS = 16;
+export const BASE_REGULAR = 14;
+
+const CH_SIZES = [[9, 11], [10, 12]];
+for (const W of WORLDS) {
+  const regular = W.levels.filter((l) => !l.ch).map((l) => ({ ...l, w: Math.max(5, l.w), h: Math.max(5, l.h) }));
+  const challenges = W.levels.filter((l) => l.ch).map((l, k) => ({ ...l, w: CH_SIZES[k][0], h: CH_SIZES[k][1] }));
+  W.levels = [...W.levels, ...regular, ...challenges];
+}
+
 export const WORLD_UNLOCK = 3;
 
 export function levelId(key, l) {

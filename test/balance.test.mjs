@@ -37,9 +37,17 @@ test('new regular levels are not harder than the originals', () => {
   }
 });
 
-test('every world ends with exactly two challenge levels', () => {
+test('levels from the previous release keep their place', () => {
   for (const levels of CAMPAIGN) {
-    assert.equal(levels.filter((p) => p.ch).length, 2);
-    assert.ok(levels.slice(-2).every((p) => p.ch));
+    const nums = levels.filter((p) => !p.ch).map((p) => +p.id.split('-')[1]);
+    assert.ok(nums.slice(0, 14).every((n) => n <= 14), 'first 14 are the old levels');
+    assert.ok(nums.slice(14).every((n) => n > 16), 'new levels follow');
+  }
+});
+
+test('every world ends with exactly four challenge levels', () => {
+  for (const levels of CAMPAIGN) {
+    assert.equal(levels.filter((p) => p.ch).length, 4);
+    assert.ok(levels.slice(-4).every((p) => p.ch));
   }
 });

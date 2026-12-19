@@ -1,5 +1,5 @@
 import { db, persist, resetAll, touchSettings, exportCode, importCode, onExternalChange } from './store.js';
-import { WORLDS, WORLD_UNLOCK, GROUPS } from './campaign.js';
+import { WORLDS, WORLD_UNLOCK, GROUPS, BASE_REGULAR } from './campaign.js';
 import { CAMPAIGN, GALLERY } from './levels-data.js';
 import { Game, swatch } from './game.js';
 import { icon } from './icons.js';
@@ -362,7 +362,10 @@ function worldScreen(key) {
     </button>`;
   };
   const challenges = CAMPAIGN[w].filter((p) => p.ch);
-  const tiles = `<div class="levels">${regular.map(tile).join('')}</div>${
+  const extra = regular.slice(BASE_REGULAR);
+  const tiles = `<div class="levels">${regular.slice(0, BASE_REGULAR).map(tile).join('')}</div>${
+    extra.length ? `<h3 class="section">More levels</h3><p class="muted small chal-note">A second lap, from easy to hard again.</p><div class="levels">${extra.map(tile).join('')}</div>` : ''
+  }${
     challenges.length ? `<h3 class="section">Challenges</h3><p class="muted small chal-note">Optional: bigger, harder boards.</p><div class="levels">${challenges.map(tile).join('')}</div>` : ''
   }`;
   const el = screen(
@@ -861,6 +864,10 @@ function settingsScreen() {
   });
 }
 
+function isSolvedSave(p, s) {
+  return !!s?.b && s.b.length === p.sol.length && [...s.b].every((ch, i) => ch === '.' || ch === p.sol[i]);
+}
+
 function playScreen(id) {
   let puzzle;
   let title;
@@ -908,6 +915,8 @@ function playScreen(id) {
   const el = screen('play', { title, parent, right: `<button class="icon-btn help-btn" aria-label="Rules">${icon('help')}</button>` }, '<div class="game-host"></div>');
   const host = el.querySelector('.game-host');
   const saves = db.saves;
+  let saved = saves[saveKey];
+  if ((mode === 'campaign' || mode === 'gallery') && isSolvedSave(puzzle, saved)) saved = undefined;
   const restartSheet = () =>
     sheet({
       title: 'Restart puzzle?',
@@ -917,7 +926,7 @@ function playScreen(id) {
   game = new Game(puzzle, {
     colors: paletteFor(puzzle, db.settings),
     settings: db.settings,
-    saved: saves[saveKey],
+    saved,
     tip,
     onRule: ruleSheet,
     onRestart: restartSheet,
@@ -929,7 +938,7 @@ function playScreen(id) {
     onWin: (res) => onWin(mode, id, puzzle, res, pl),
   });
   game.mount(host);
-  if (mode === 'campaign' && WORLDS[pl.w].key === 1 && pl.l < 2 && !saves[saveKey] && !db.done[id]) game.demoFocus();
+  if (mode === 'campaign' && WORLDS[pl.w].key === 1 && pl.l < 2 && !saved && !db.done[id]) game.demoFocus();
   el.querySelector('.help-btn').addEventListener('click', () => {
     const rules = rulesOf(puzzle);
     sheet({

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { WORLDS, levelId } from '../public/js/campaign.js';
+import { WORLDS, levelId, BASE_LEVELS } from '../public/js/campaign.js';
 import { PICTURES, pictureSolution } from '../public/js/pictures.js';
 import { generatePuzzle, verifyPuzzle } from '../public/js/generator.js';
 import { hashString } from '../public/js/rng.js';
@@ -44,11 +44,11 @@ function refTarget(lv) {
   return median(near.map((r) => r.e));
 }
 
-function closest(W, lv, id, target, min = CANDIDATES, max = CANDIDATES * 3) {
+function closest(W, lv, id, target, min = CANDIDATES, max = CANDIDATES * 3, cap = Infinity) {
   let best = null;
   for (let k = 0; k < max; k++) {
     const c = make(W, lv, id, k);
-    const dist = Math.abs(Math.log((c.e + 5) / (target + 5)));
+    const dist = Math.abs(Math.log((c.e + 5) / (target + 5))) + (c.e > cap ? 10 : 0);
     if (!best || dist < best.dist) best = { ...c, dist };
     if (k + 1 >= min && best.dist < 0.2) break;
   }
@@ -62,17 +62,22 @@ const campaign = WORLDS.map((W) => {
     if (isOriginal(W.key, n)) return { ...original.get(id), id, lv };
     if (lv.ch) return { id, lv };
     const target = W.key <= 9 && n >= 8 && n < 14 ? original.get(levelId(W.key, n - 7)).e : refTarget(lv);
-    const best = closest(W, lv, id, target);
+    const origE = W.levels.map((_, k) => original.get(levelId(W.key, k))?.e).filter((e) => e != null);
+    const cap = n >= BASE_LEVELS && origE.length ? Math.max(...origE) * 1.15 : Infinity;
+    const best = closest(W, lv, id, Math.min(target, cap), CANDIDATES, CANDIDATES * 3, cap);
     if (best.dist > 0.35) report.push(`${id} target ${target} got ${best.e}`);
     return { ...best, id, lv, target };
   });
-  const top = Math.max(...out.filter((o) => !o.lv.ch).map((o) => o.e));
-  out.forEach((o, n) => {
+  const num = (o) => +o.id.split('-')[1];
+  const topOf = (base) => Math.max(...out.filter((o) => !o.lv.ch && (!base || num(o) <= BASE_LEVELS)).map((o) => o.e));
+  let chN = 0;
+  out.forEach((o) => {
     if (!o.lv.ch) return;
-    const target = Math.round(top * (n === out.length - 1 ? 1.8 : 1.4));
+    const target = Math.round(topOf(num(o) <= BASE_LEVELS) * (chN++ % 2 ? 1.8 : 1.4));
     Object.assign(o, closest(W, o.lv, o.id, target, 4, 8), { target });
   });
-  out.sort((a, b) => (a.lv.ch ? 1 : 0) - (b.lv.ch ? 1 : 0) || a.p.level - b.p.level || a.e - b.e);
+  const rank = (o) => (o.lv.ch ? 2 : num(o) > BASE_LEVELS ? 1 : 0);
+  out.sort((a, b) => rank(a) - rank(b) || (a.lv.ch ? a.e - b.e : a.p.level - b.p.level || a.e - b.e));
   console.log(W.name.padEnd(16), out.map((o) => `${o.p.w}x${o.p.h}L${o.p.level}:${o.e}${o.lv.ch ? '!' : ''}`).join(' '));
   return out.map((o) => pick(o.p, { id: o.id, ...(o.lv.ch ? { ch: 1 } : {}) }));
 });

@@ -8,10 +8,10 @@ Each number counts how many of its neighbours share the number's own colour. Col
 
 ## Content
 
-- **Campaign**: 19 worlds × 16 levels (304): 14 regular levels per world on a smooth difficulty curve, plus 2 optional Challenge levels. Rules: mirror / point symmetry, 3 and 4 colours, silent givens, masks (hidden colour), contrast (count different colours), cross, diagonal, knight, per-number shapes, row/column tallies, wraparound, plus 6 mixed worlds. Worlds unlock after 3 solves; Settings can unlock everything.
+- **Campaign**: 19 worlds × 32 levels (608): 28 regular levels per world (two laps of 14, each on a smooth difficulty curve), plus 4 optional Challenge levels. Rules: mirror / point symmetry, 3 and 4 colours, silent givens, masks (hidden colour), contrast (count different colours), cross, diagonal, knight, per-number shapes, row/column tallies, wraparound, plus 6 mixed worlds. Worlds unlock after 3 solves; Settings can unlock everything.
 - **Daily**: one seeded puzzle per day (same for everyone), a rule theme per weekday that alternates weekly, streaks, share text.
 - **Endless**: *Quick mix* (difficulty + allowed rules) or *Custom* (exact size and rules).
-- **Gallery**: 20 picture puzzles that reveal pixel art.
+- **Gallery**: 32 picture puzzles that reveal pixel art.
 - **Progress safety**: saves only merge (an old window cannot erase progress), a backup copy in storage, and export/import backup codes.
 - Hints that explain the deduction, undo/redo, notes, mistake highlighting, colour-blind symbols, 6 palettes, light/dark theme, sound and haptics.
 
@@ -24,7 +24,7 @@ npm run levels         # regenerate public/js/levels-data.js after editing campa
 npm run icons          # regenerate icons (needs Python + Pillow)
 ```
 
-`npm run levels` balances new levels against the originals by solver effort (`tools/difficulty-report.mjs` prints the comparison); `test/balance.test.mjs` keeps the original 80 levels unchanged and new levels no harder.
+`npm run levels` balances new levels against the originals by solver effort (`tools/difficulty-report.mjs` prints the comparison); `test/balance.test.mjs` keeps the original 80 levels unchanged and new levels no harder. Levels are keyed by id, so adding levels never moves or changes released ones.
 
 `public/` is the whole site. Engine: `board.js` (rules), `solver.js` (constraint propagation, pair reasoning, trial), `generator.js` (carves clues from a full board while the solver still finishes), `hint.js`.
 
