@@ -297,7 +297,7 @@ export const WORLDS = [
     name: 'Twins',
     tagline: 'Lettered pairs match or differ',
     rules: { twins: true },
-    intro: 'Two cells with the same letter are linked. A round badge means they have the same colour. A square badge with a slash means their colours differ.',
+    intro: 'Two cells with the same letter are linked. A round badge with = means they have the same colour. A square badge with \u2260 means their colours must differ.',
     levels: GENTLE,
   },
   {

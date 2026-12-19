@@ -9,6 +9,7 @@
     "levels": "node tools/build-levels.mjs",
     "icons": "python3 tools/make-icons.py",
     "stamp": "node tools/stamp-sw.mjs",
-    "serve": "python3 -m http.server 8080 -d public"
+    "serve": "python3 -m http.server 8080 -d public",
+    "check-rules": "node tools/check-rules.mjs"
   }
 }

@@ -130,7 +130,7 @@ export function demo(rule, colors) {
       const sol = [0, 1, 1, 1, 0, 0, 1, 1, 0];
       const tag = { 0: ['A', 1], 8: ['A', 1], 2: ['B', 0], 5: ['B', 0] };
       const badge = ([t, same]) =>
-        `<span style="display:grid;place-items:center;width:68%;height:68%;font-size:0.6em;box-shadow:inset 0 0 0 1.5px currentColor;border-radius:${same ? '50%' : '2px'};${same ? '' : 'background:linear-gradient(135deg,transparent 45%,color-mix(in srgb,currentColor 45%,transparent) 45% 55%,transparent 55%)'}">${t}</span>`;
+        `<span style="display:grid;place-items:center;width:68%;height:68%;font-size:0.6em;box-shadow:inset 0 0 0 1.5px currentColor;border-radius:${same ? '999px' : '2px'};width:86%">${t}${same ? '=' : '\u2260'}</span>`;
       const cells = sol.map((c, i) => ({ c, n: tag[i] ? badge(tag[i]) : undefined, dim: !tag[i] }));
       return miniBoard({ w: 3, colors, cells, size: 26, gap: 3 });
     }

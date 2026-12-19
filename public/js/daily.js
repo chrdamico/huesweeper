@@ -45,7 +45,9 @@ export function dailyParams(key) {
   const day = date.getDay();
   const week = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 + 4) / 7);
   const { name, ...opts } = (key >= '2026-12-20' ? [SCHEDULE, SCHEDULE_B, SCHEDULE_C][(week + 1) % 3] : week % 2 ? SCHEDULE_B : SCHEDULE)[day];
-  return { name, opts: { ...opts, seed: hashString(`daily:${key}`), attempts: 8 } };
+  const out = { ...opts, seed: hashString(`daily:${key}`), attempts: 8 };
+  if (key < '2026-12-20') out.need = 0;
+  return { name, opts: out };
 }
 
 export function streak(history, today = dateKey()) {

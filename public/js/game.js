@@ -230,11 +230,19 @@ export class Game {
     if (prep.twins) {
       const t = prep.twins.find((q) => q.a === i || q.b === i);
       if (t) {
-        el.insertAdjacentHTML('beforeend', `<b class="tw ${t.same ? 'same' : 'diff'}">${t.id}</b>`);
+        el.insertAdjacentHTML('beforeend', `<b class="tw ${t.same ? 'same' : 'diff'}">${t.id}<i>${t.same ? '=' : '\u2260'}</i></b>`);
         this.staticCls[i] += ' has-tw';
         (this.twEls ||= new Map()).set(i, el.lastChild);
       }
     }
+  }
+
+  twinMsg() {
+    const t = this.prep.twins.find((q) => (this.board[q.a] === this.board[q.b]) !== q.same);
+    if (!t) return 'Not quite. A lettered pair breaks its rule.';
+    return t.same
+      ? `Not quite. The two ${t.id} cells are a = pair: they must be the same colour.`
+      : `Not quite. The two ${t.id} cells are a \u2260 pair: they must be different colours.`;
   }
 
   pingTwin(i) {
@@ -868,7 +876,7 @@ export class Game {
       : broken.includes('conn') && !broken.includes('clue')
         ? `Not quite. The ${swatch(0)} cells are not all in one piece.`
         : broken.includes('twin')
-          ? 'Not quite. A lettered pair breaks its rule.'
+          ? this.twinMsg()
           : broken.includes('region') && !broken.includes('clue')
             ? 'Not quite. An area doesn\u2019t have its total.'
             : this.opts.settings.errors

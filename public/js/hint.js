@@ -76,7 +76,7 @@ export function hintText(h, prep, sw) {
     case 'block':
       return `A 2\u00d72 square can\u2019t be one colour. Three of these are already ${sw(s.k)}, so this one is ${target}.`;
     case 'twin':
-      return s.same ? `This cell has the same colour as its twin: ${target}.` : `This cell must differ from its twin, so it\u2019s ${target}.`;
+      return s.same ? `These two are an = pair, so they have the same colour: ${target}.` : `These two are a \u2260 pair, so they must differ: this one is ${target}.`;
     case 'island':
       return `This cell could never join the other ${sw(0)} cells, so it isn\u2019t ${sw(0)}. It\u2019s ${target}.`;
     case 'bridge':

@@ -73,7 +73,7 @@ export const RULE_INFO = {
   },
   twins: {
     label: 'Twins',
-    desc: 'Two cells with the same letter are linked. A round badge means they have the same colour. A square badge with a slash means their colours differ.',
+    desc: 'Two cells with the same letter are linked. A round badge with = means they have the same colour. A square badge with \u2260 means their colours must differ.',
   },
   wrap: {
     label: 'Wrap',

@@ -1,5 +1,5 @@
 import { mulberry32, shuffle, randInt } from './rng.js';
-import { prepare, symPartner, monoBlocks, colourGroups } from './board.js';
+import { prepare, symPartner, monoBlocks, colourGroups, isEditable, buildNeighbors } from './board.js';
 import { buildModel, solve } from './solver.js';
 
 export function randomSolution(w, h, c, sym, rng, clump = 0.3) {
@@ -202,7 +202,34 @@ function randomInv(N, rng, rate = 0.45) {
   return out;
 }
 
+// A rule counts as meaningful when at least this share of the player's cells
+// cannot be solved without it (see ruleNeeds below).
+export const NEED = 0.2;
+
+export function weakestRule(p) {
+  let worst = { rule: null, share: 1 };
+  for (const r of ruleNeeds(p)) if (r.share < worst.share) worst = r;
+  return worst;
+}
+
+// Generates a puzzle and, unless a fixed picture is given, keeps trying nearby
+// seeds until every rule in it is meaningful. If none of the tries gets there,
+// the best one is returned (callers that must be strict check weakestRule).
 export function generatePuzzle(opts) {
+  const need = opts.need ?? NEED;
+  if (opts.sol || need <= 0) return generateOnce(opts);
+  const tries = opts.tries ?? (opts.w * opts.h > 144 ? 6 : 12);
+  let best = null;
+  for (let t = 0; t < tries; t++) {
+    const p = generateOnce({ ...opts, seed: ((opts.seed ?? 1) + t * 7919) >>> 0 });
+    const share = weakestRule(p).share;
+    if (!best || share > best.share) best = { p, share };
+    if (share >= need) break;
+  }
+  return best.p;
+}
+
+function generateOnce(opts) {
   const {
     w,
     h,
@@ -224,8 +251,8 @@ export function generatePuzzle(opts) {
     sol = null,
     attempts = 4,
   } = opts;
-  if (nb === 'sight' && (wrap || contrast)) return generatePuzzle({ ...opts, wrap: false, contrast: false });
-  if (conn && sym) return generatePuzzle({ ...opts, sym: null });
+  if (nb === 'sight' && (wrap || contrast)) return generateOnce({ ...opts, wrap: false, contrast: false });
+  if (conn && sym) return generateOnce({ ...opts, sym: null });
   const rng = mulberry32(seed);
   let best = null;
   for (let a = 0; a < attempts; a++) {
@@ -267,38 +294,81 @@ export function generatePuzzle(opts) {
     if (!best || score > best.score) best = { score, kind, tl, base, level: res.level, st, featureOk };
     if (res.level === diff && featureOk) break;
   }
-  if (!best) return generatePuzzle({ ...opts, conn: false, no22: false, seed: seed + 1 });
+  if (!best) return generateOnce({ ...opts, conn: false, no22: false, seed: seed + 1 });
   const p = { ...best.base, kind: best.kind.join(''), diff, level: best.level, seed };
   if (best.tl) p.tl = best.tl.join('');
   if (!p.wrap) delete p.wrap;
   if (!p.sym) delete p.sym;
   if (p.nb === 'king') delete p.nb;
-  const tries = opts.retry || 0;
-  if (!opts.sol && tries < 12 && redundantRules(p).length) return generatePuzzle({ ...opts, seed: (seed + 7919) >>> 0, retry: tries + 1 });
   return p;
 }
 
-// Which add-on rules could be deleted from a puzzle and still leave it solvable?
-// Only rules that add information are checked: symmetry, tallies, areas, no 2x2
-// squares, connected colour and twins. The others (counting shapes, colours,
-// masks, contrast, wrap, ranges, silent cells) change what the clues mean, so
-// they cannot be taken away.
-const STRIP = {
+// How much does each rule of a puzzle matter? For every rule the puzzle shows,
+// take that rule's information away and let the solver run as far as it can.
+// `share` is the fraction of the player's cells that stay unsolved: 0 means the
+// rule could be ignored, 0.3 means 30% of the board hangs on it.
+//   - rules that add information (symmetry, tallies, areas, no 2x2 squares,
+//     connected colour, twins) are simply deleted;
+//   - rules that live on clues (ranges, contrast, wrap, masks, silent cells,
+//     each counting shape of a mixed-shape board) lose those clues.
+// A single counting shape or the number of colours cannot be taken away.
+const dropNumber = (p, pick) => {
+  const kind = [...p.kind];
+  let n = 0;
+  for (let i = 0; i < kind.length; i++) {
+    if ((kind[i] !== 'g' && kind[i] !== 'm') || !pick(i)) continue;
+    kind[i] = kind[i] === 'g' ? 'p' : '.';
+    n++;
+  }
+  return n ? { ...p, kind: kind.join('') } : null;
+};
+const swapKind = (p, from, to) => (p.kind.includes(from) ? { ...p, kind: p.kind.replaceAll(from, to) } : null);
+
+const ABLATE = {
   sym: (p) => p.sym && { ...p, sym: undefined },
   tally: (p) => p.tally && { ...p, tally: undefined, tl: undefined },
-  regions: (p) => p.reg && { ...p, reg: undefined, rc: undefined },
+  regions: (p) => p.reg && p.rc && /[0-9]/.test(p.rc) && { ...p, reg: undefined, rc: undefined },
   no22: (p) => p.no22 && { ...p, no22: undefined },
   conn: (p) => p.conn && { ...p, conn: undefined },
   twins: (p) => p.tw && { ...p, tw: undefined },
+  range: (p) => p.rg && p.nb !== 'sight' && dropNumber(p, (i) => p.rg[i] !== '.'),
+  contrast: (p) => p.inv && dropNumber(p, (i) => p.inv[i] === '1'),
+  wrap: (p) => {
+    if (!p.wrap) return null;
+    const nb = p.nb === 'mixed' ? 'king' : p.nb || 'king';
+    const shapes = p.nb === 'mixed' ? p.shapes : null;
+    const flat = buildNeighbors(p.w, p.h, nb, false, shapes);
+    const round = buildNeighbors(p.w, p.h, nb, true, shapes);
+    return dropNumber(p, (i) => round[i].length !== flat[i].length);
+  },
+  masks: (p) => swapKind(p, 'm', '.'),
+  silent: (p) => swapKind(p, 'p', '.'),
 };
+for (const code of ['k', 'c', 'n', 'd']) {
+  ABLATE[`shape-${code}`] = (p) => p.nb === 'mixed' && p.shapes && dropNumber(p, (i) => p.shapes[i] === code);
+}
 
-export function redundantRules(p) {
+export function ruleNeeds(p) {
   const out = [];
-  for (const [rule, strip] of Object.entries(STRIP)) {
-    const q = strip(p);
-    if (q && solve(buildModel(prepare(q), q.kind, q.tl), { maxLevel: 3 }).solved) out.push(rule);
+  for (const [rule, ablate] of Object.entries(ABLATE)) {
+    const q = ablate(p);
+    if (!q) continue;
+    const res = solve(buildModel(prepare(q), q.kind, q.tl), { maxLevel: 3 });
+    let open = 0;
+    let cells = 0;
+    for (let i = 0; i < q.kind.length; i++) {
+      if (!isEditable(q.kind[i])) continue;
+      cells++;
+      const d = res.dom[i];
+      if (d & (d - 1)) open++;
+    }
+    out.push({ rule, share: cells ? open / cells : 0, open });
   }
   return out;
+}
+
+export function redundantRules(p) {
+  return ruleNeeds(p).filter((r) => r.open === 0).map((r) => r.rule);
 }
 
 export function verifyPuzzle(p) {

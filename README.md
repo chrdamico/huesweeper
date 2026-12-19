@@ -41,3 +41,21 @@ Static hosting of `public/`. Both pipelines run the tests, stamp the service wor
 Open the site. Android/Chrome: tap **Install app** on the home screen (or browser menu → *Install app*). iPhone/Safari: *Share → Add to Home Screen*.
 
 Nunito font: SIL Open Font License. Not affiliated with ColorSweeper or its developers.
+
+## Every rule has to matter
+
+A puzzle is only accepted if each rule it shows is needed. For every rule the
+check takes that rule's information away (deletes the symmetry, tallies, areas,
+no-squares, connected or twins rule; or blanks the clues that carry ranges,
+contrast, wraparound, masks, silent cells or one counting shape) and lets the
+solver run. At least 20% of the player's cells must then stay unsolved, and
+every colour must appear. See `ruleNeeds` in `public/js/generator.js`.
+
+- `npm run check-rules` prints a table for the whole campaign, the gallery and
+  two years of daily puzzles, and fails if any puzzle has a weak rule.
+  `npm run check-rules -- 30` also samples Endless puzzles (informative only).
+- `npm test` runs the same check on campaign, gallery and daily.
+- `npm run levels` is incremental: existing levels that pass are kept byte for
+  byte; only missing or failing levels are generated.
+- Endless uses the same generator, which retries nearby seeds and returns its
+  best attempt, so a weak rule is possible there but rare.

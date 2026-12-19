@@ -68,13 +68,22 @@ test('hint flags a wrong cell first', () => {
   assert.deepEqual(findHint(model, prep, board), { type: 'wrong', cell: j });
 });
 
-import { redundantRules } from '../public/js/generator.js';
+import { weak, dailyKeys } from '../tools/check-rules.mjs';
 
-test('every rule a level shows is needed to solve it', () => {
+test('campaign and gallery: every rule a puzzle shows carries a real part of it', () => {
   const bad = [];
-  for (const p of CAMPAIGN.flat()) {
-    const r = redundantRules(p);
-    if (r.length) bad.push(`${p.id}: ${r.join(', ')}`);
+  for (const p of [...CAMPAIGN.flat(), ...GALLERY]) {
+    const w = weak(p);
+    if (w.length) bad.push(`${p.id}: ${w.join(', ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('daily: every rule matters, for the next two years of puzzles', () => {
+  const bad = [];
+  for (const key of dailyKeys()) {
+    const w = weak(generatePuzzle(dailyParams(key).opts));
+    if (w.length) bad.push(`${key}: ${w.join(', ')}`);
   }
   assert.deepEqual(bad, []);
 });
