@@ -273,7 +273,32 @@ export function generatePuzzle(opts) {
   if (!p.wrap) delete p.wrap;
   if (!p.sym) delete p.sym;
   if (p.nb === 'king') delete p.nb;
+  const tries = opts.retry || 0;
+  if (!opts.sol && tries < 12 && redundantRules(p).length) return generatePuzzle({ ...opts, seed: (seed + 7919) >>> 0, retry: tries + 1 });
   return p;
+}
+
+// Which add-on rules could be deleted from a puzzle and still leave it solvable?
+// Only rules that add information are checked: symmetry, tallies, areas, no 2x2
+// squares, connected colour and twins. The others (counting shapes, colours,
+// masks, contrast, wrap, ranges, silent cells) change what the clues mean, so
+// they cannot be taken away.
+const STRIP = {
+  sym: (p) => p.sym && { ...p, sym: undefined },
+  tally: (p) => p.tally && { ...p, tally: undefined, tl: undefined },
+  regions: (p) => p.reg && { ...p, reg: undefined, rc: undefined },
+  no22: (p) => p.no22 && { ...p, no22: undefined },
+  conn: (p) => p.conn && { ...p, conn: undefined },
+  twins: (p) => p.tw && { ...p, tw: undefined },
+};
+
+export function redundantRules(p) {
+  const out = [];
+  for (const [rule, strip] of Object.entries(STRIP)) {
+    const q = strip(p);
+    if (q && solve(buildModel(prepare(q), q.kind, q.tl), { maxLevel: 3 }).solved) out.push(rule);
+  }
+  return out;
 }
 
 export function verifyPuzzle(p) {

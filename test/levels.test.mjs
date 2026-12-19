@@ -67,3 +67,14 @@ test('hint flags a wrong cell first', () => {
   board[j] = 1 - prep.sol[j];
   assert.deepEqual(findHint(model, prep, board), { type: 'wrong', cell: j });
 });
+
+import { redundantRules } from '../public/js/generator.js';
+
+test('every rule a level shows is needed to solve it', () => {
+  const bad = [];
+  for (const p of CAMPAIGN.flat()) {
+    const r = redundantRules(p);
+    if (r.length) bad.push(`${p.id}: ${r.join(', ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
