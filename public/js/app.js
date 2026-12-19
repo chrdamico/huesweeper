@@ -962,6 +962,7 @@ function playScreen(id) {
     db.lastAt = Date.now();
     persist();
   }
+  if (!tip && Math.max(puzzle.w, puzzle.h) >= 12 && !db.seen.zoom && matchMedia('(pointer: coarse)').matches) tip = 'Big board: pinch to zoom in, and drag with two fingers to move around.';
   const el = screen('play', { title, parent, right: `<button class="icon-btn help-btn" aria-label="Rules">${icon('help')}</button>` }, '<div class="game-host"></div>');
   const host = el.querySelector('.game-host');
   const saves = db.saves;
@@ -979,6 +980,11 @@ function playScreen(id) {
     saved,
     tip,
     onRule: ruleSheet,
+    onZoom: () => {
+      if (db.seen.zoom) return;
+      db.seen.zoom = Date.now();
+      persist();
+    },
     onRestart: restartSheet,
     onSave: (state) => {
       state.u = Date.now();

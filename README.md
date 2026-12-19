@@ -13,6 +13,7 @@ Each number counts how many of its neighbours share the number's own colour. Col
 - **Endless**: *Quick mix* (difficulty + allowed rules) or *Custom* (exact size up to 15×15, and rules).
 - **Gallery**: 32 picture puzzles that reveal pixel art.
 - **Progress safety**: saves only merge (an old window cannot erase progress), a backup copy in storage, and export/import backup codes.
+- Pinch to zoom on the board (two fingers zoom and pan, one finger paints); hints scroll the zoomed board to the cell.
 - Hints that explain the deduction, undo/redo, notes, mistake highlighting, colour-blind symbols, 6 palettes, light/dark theme, sound and haptics.
 
 ## Develop

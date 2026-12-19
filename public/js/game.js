@@ -62,7 +62,7 @@ export class Game {
       <div class="chips">${rules
         .map((r) => `<button class="chip" data-rule="${r}">${RULE_INFO[r].label}${icon('info', 'chip-i')}</button>`)
         .join('')}</div>
-      <div class="board-wrap"><div class="frame"><div class="board" role="grid" aria-label="Puzzle board"></div></div></div>
+      <div class="board-wrap"><div class="frame"><div class="board" role="grid" aria-label="Puzzle board"></div></div><button class="zoom-reset" aria-label="Show whole board" hidden>${icon('zoomOut')}</button></div>
       <div class="msg" aria-live="polite"></div>
       <div class="palette" role="toolbar" aria-label="Colours"></div>
       <div class="toolbar">
@@ -79,6 +79,7 @@ export class Game {
     this.palEl = root.querySelector('.palette');
     this.buildBoard();
     this.buildPalette();
+    this.initZoom();
     root.querySelector('.chips').addEventListener('click', (e) => {
       const b = e.target.closest('.chip');
       if (b) this.opts.onRule?.(b.dataset.rule);
@@ -274,6 +275,145 @@ export class Game {
     f.style.setProperty('--cell', `${cell}px`);
     f.style.setProperty('--gap', `${gap}px`);
     f.style.setProperty('--hdr', `${Math.round(cell * hk)}px`);
+    if (this.zoomBtn) this.setZoom(this.z, this.tx, this.ty);
+  }
+
+  initZoom() {
+    this.z = 1;
+    this.tx = 0;
+    this.ty = 0;
+    this.pts = new Map();
+    this.pinch = null;
+    const w = this.wrapEl;
+    const cap = { capture: true };
+    w.addEventListener('pointerdown', (e) => this.zDown(e), cap);
+    w.addEventListener('pointermove', (e) => this.zMove(e), cap);
+    w.addEventListener('pointerup', (e) => this.zUp(e), cap);
+    w.addEventListener('pointercancel', (e) => this.zUp(e), cap);
+    w.addEventListener('wheel', (e) => this.zWheel(e), { passive: false });
+    this.zoomBtn = w.querySelector('.zoom-reset');
+    this.zoomBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.zoomBtn.addEventListener('click', () => this.setZoom(1, 0, 0, true));
+  }
+
+  maxZoom() {
+    const cell = parseFloat(this.frameEl.style.getPropertyValue('--cell')) || 40;
+    return Math.max(1.6, Math.min(4, 52 / cell));
+  }
+
+  setZoom(z, tx, ty, smooth = false) {
+    const f = this.frameEl;
+    const wr = this.wrapEl.getBoundingClientRect();
+    z = Math.max(1, Math.min(z, this.maxZoom()));
+    const lim = (size, room) => Math.max(0, (size * z - room) / 2 + (z > 1 ? 52 : 0));
+    const lx = lim(f.offsetWidth, wr.width);
+    const ly = lim(f.offsetHeight, wr.height);
+    this.z = z;
+    this.tx = z === 1 ? 0 : Math.max(-lx, Math.min(lx, tx));
+    this.ty = z === 1 ? 0 : Math.max(-ly, Math.min(ly, ty));
+    f.classList.toggle('zoom-smooth', smooth);
+    f.style.transform = z === 1 ? '' : `translate(${this.tx}px, ${this.ty}px) scale(${z})`;
+    this.wrapEl.classList.toggle('zoomed', z > 1);
+    if (z > 1.3 && !this.zoomed) {
+      this.zoomed = true;
+      this.opts.onZoom?.();
+    }
+    this.zoomBtn.hidden = z === 1;
+  }
+
+  wrapCentre() {
+    const r = this.wrapEl.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  zoomAbout(z, px, py, qx, qy, smooth = false) {
+    const c = this.wrapCentre();
+    z = Math.max(1, Math.min(z, this.maxZoom()));
+    this.setZoom(z, px - c.x - z * qx, py - c.y - z * qy, smooth);
+  }
+
+  showCell(i) {
+    if (this.z === 1) return;
+    const el = this.cells[i];
+    const f = this.frameEl;
+    let x = el.offsetWidth / 2 - f.offsetWidth / 2;
+    let y = el.offsetHeight / 2 - f.offsetHeight / 2;
+    for (let n = el; n && n !== f; n = n.offsetParent) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    const wr = this.wrapEl.getBoundingClientRect();
+    const sx = this.tx + this.z * x;
+    const sy = this.ty + this.z * y;
+    const m = this.z * el.offsetWidth;
+    if (Math.abs(sx) < wr.width / 2 - m && Math.abs(sy) < wr.height / 2 - m) return;
+    this.setZoom(this.z, -this.z * x, -this.z * y, true);
+  }
+
+  cancelStroke() {
+    const s = this.stroke;
+    if (!s) return;
+    clearTimeout(this.pressTimer);
+    this.stroke = null;
+    for (let t = s.ch.length - 1; t >= 0; t--) {
+      const [i, ov, , on] = s.ch[t];
+      this.board[i] = ov;
+      this.notes[i] = on;
+      this.updateCell(i);
+    }
+    if (s.ch.length) {
+      this.refreshClues();
+      this.idle();
+    }
+  }
+
+  zDown(e) {
+    if (e.pointerType === 'mouse') return;
+    if (e.isPrimary) this.pts.clear();
+    this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pts.size < 2) {
+      this.focusAtDown = this.focus;
+      return;
+    }
+    e.stopPropagation();
+    e.preventDefault();
+    if (this.pts.size > 2 || this.solved) return;
+    this.cancelStroke();
+    if (this.focus !== this.focusAtDown) this.setFocus(this.focusAtDown);
+    const [a, b] = [...this.pts.values()];
+    const c = this.wrapCentre();
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    this.pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: this.z, qx: (mx - c.x - this.tx) / this.z, qy: (my - c.y - this.ty) / this.z };
+  }
+
+  zMove(e) {
+    const p = this.pts.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (!this.pinch || this.pts.size !== 2) return;
+    e.stopPropagation();
+    const [a, b] = [...this.pts.values()];
+    const g = this.pinch;
+    this.zoomAbout((g.z * Math.hypot(a.x - b.x, a.y - b.y)) / g.d, (a.x + b.x) / 2, (a.y + b.y) / 2, g.qx, g.qy);
+  }
+
+  zUp(e) {
+    if (!this.pts.delete(e.pointerId)) return;
+    if (!this.pinch) return;
+    e.stopPropagation();
+    if (this.pts.size < 2) {
+      if (this.z < 1.12) this.setZoom(1, 0, 0, true);
+      if (!this.pts.size) this.pinch = null;
+    }
+  }
+
+  zWheel(e) {
+    if (!e.ctrlKey || this.solved) return;
+    e.preventDefault();
+    const c = this.wrapCentre();
+    this.zoomAbout(this.z * Math.exp(-e.deltaY / 100), e.clientX, e.clientY, (e.clientX - c.x - this.tx) / this.z, (e.clientY - c.y - this.ty) / this.z);
   }
 
   cellAt(x, y) {
@@ -283,7 +423,7 @@ export class Game {
   }
 
   down(e) {
-    if (this.solved || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.solved || this.pinch || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const i = this.cellAt(e.clientX, e.clientY);
     if (i < 0) return;
     e.preventDefault();
@@ -624,6 +764,7 @@ export class Game {
 
   win() {
     this.solved = true;
+    this.setZoom(1, 0, 0, true);
     this.pause();
     this.setFocus(-1);
     this.clearHint();
@@ -674,6 +815,7 @@ export class Game {
     this.hint = h;
     const srcs = h.type === 'wrong' ? [] : hintSources(h);
     this.hintCells = [h.cell, ...srcs];
+    this.showCell(h.cell);
     this.hintTal = h.type === 'wrong' || !this.talEls ? [] : hintLines(h).map((id) => this.talEls.get(id)).filter(Boolean);
     for (const el of this.hintTal) el.classList.add('hint-src');
     this.cells[h.cell]._hint = h.type === 'wrong' ? 'hint-wrong' : 'hint-target';
