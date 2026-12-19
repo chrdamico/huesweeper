@@ -242,13 +242,20 @@ export const WORLDS = [
 ];
 
 export const BASE_LEVELS = 16;
-export const BASE_REGULAR = 14;
 
 const CH_SIZES = [[9, 11], [10, 12]];
+const BIG = [
+  [6, 6, 2], [7, 7, 2], [7, 7, 3], [8, 8, 2], [8, 8, 3], [8, 8, 3], [9, 9, 2], [9, 9, 2], [9, 9, 3], [9, 9, 3],
+  [10, 10, 2], [10, 10, 2], [10, 10, 3], [10, 10, 3], [11, 11, 2], [11, 11, 3], [10, 12, 2], [11, 13, 2],
+  [12, 12, 2], [12, 12, 3], [12, 14, 2], [13, 13, 2], [13, 13, 3], [12, 15, 2], [14, 14, 2], [14, 14, 3], [15, 15, 2], [15, 15, 3],
+];
 for (const W of WORLDS) {
-  const regular = W.levels.filter((l) => !l.ch).map((l) => ({ ...l, w: Math.max(5, l.w), h: Math.max(5, l.h) }));
-  const challenges = W.levels.filter((l) => l.ch).map((l, k) => ({ ...l, w: CH_SIZES[k][0], h: CH_SIZES[k][1] }));
-  W.levels = [...W.levels, ...regular, ...challenges];
+  const base = W.levels;
+  const regular = base.filter((l) => !l.ch).map((l) => ({ ...l, w: Math.max(5, l.w), h: Math.max(5, l.h) }));
+  const challenges = base.filter((l) => l.ch).map((l, k) => ({ ...l, w: CH_SIZES[k][0], h: CH_SIZES[k][1] }));
+  const mixes = [...new Map(base.map(({ w, h, diff, ch, ...rules }) => [JSON.stringify(rules), rules])).values()];
+  const big = BIG.map(([w, h, diff], i) => ({ w, h, diff, ...mixes[i % mixes.length] }));
+  W.levels = [...base, ...regular, ...challenges, ...big];
 }
 
 export const WORLD_UNLOCK = 3;

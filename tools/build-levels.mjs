@@ -56,11 +56,16 @@ function closest(W, lv, id, target, min = CANDIDATES, max = CANDIDATES * 3, cap 
 }
 
 const report = [];
+const SMALL = 81;
 const campaign = WORLDS.map((W) => {
   const out = W.levels.map((lv, n) => {
     const id = levelId(W.key, n);
     if (isOriginal(W.key, n)) return { ...original.get(id), id, lv };
     if (lv.ch) return { id, lv };
+    if (lv.w * lv.h > SMALL) {
+      const c = [0, 1, 2].map((k) => make(W, lv, id, k)).sort((a, b) => a.e - b.e);
+      return { ...c[1], id, lv };
+    }
     const target = W.key <= 9 && n >= 8 && n < 14 ? original.get(levelId(W.key, n - 7)).e : refTarget(lv);
     const origE = W.levels.map((_, k) => original.get(levelId(W.key, k))?.e).filter((e) => e != null);
     const cap = n >= BASE_LEVELS && origE.length ? Math.max(...origE) * 1.15 : Infinity;
@@ -69,17 +74,16 @@ const campaign = WORLDS.map((W) => {
     return { ...best, id, lv, target };
   });
   const num = (o) => +o.id.split('-')[1];
-  const topOf = (base) => Math.max(...out.filter((o) => !o.lv.ch && (!base || num(o) <= BASE_LEVELS)).map((o) => o.e));
+  const topOf = (base) => Math.max(...out.filter((o) => !o.lv.ch && o.lv.w * o.lv.h <= SMALL && num(o) <= 2 * BASE_LEVELS && (!base || num(o) <= BASE_LEVELS)).map((o) => o.e));
   let chN = 0;
   out.forEach((o) => {
     if (!o.lv.ch) return;
     const target = Math.round(topOf(num(o) <= BASE_LEVELS) * (chN++ % 2 ? 1.8 : 1.4));
     Object.assign(o, closest(W, o.lv, o.id, target, 4, 8), { target });
   });
-  const rank = (o) => (o.lv.ch ? 2 : num(o) > BASE_LEVELS ? 1 : 0);
-  out.sort((a, b) => rank(a) - rank(b) || (a.lv.ch ? a.e - b.e : a.p.level - b.p.level || a.e - b.e));
-  console.log(W.name.padEnd(16), out.map((o) => `${o.p.w}x${o.p.h}L${o.p.level}:${o.e}${o.lv.ch ? '!' : ''}`).join(' '));
-  return out.map((o) => pick(o.p, { id: o.id, ...(o.lv.ch ? { ch: 1 } : {}) }));
+  out.sort((a, b) => a.e - b.e || a.p.w * a.p.h - b.p.w * b.p.h || num(a) - num(b));
+  console.log(W.name.padEnd(16), out.map((o) => `${o.p.w}x${o.p.h}:${o.e}`).join(' '));
+  return out.map((o) => pick(o.p, { id: o.id }));
 });
 
 const gallery = PICTURES.map((pic) => {

@@ -1,5 +1,5 @@
 import { db, persist, resetAll, touchSettings, exportCode, importCode, onExternalChange } from './store.js';
-import { WORLDS, WORLD_UNLOCK, GROUPS, BASE_REGULAR } from './campaign.js';
+import { WORLDS, WORLD_UNLOCK, GROUPS } from './campaign.js';
 import { CAMPAIGN, GALLERY } from './levels-data.js';
 import { Game, swatch } from './game.js';
 import { icon } from './icons.js';
@@ -18,6 +18,7 @@ const toastEl = document.getElementById('toast');
 let game = null;
 let cleanupFns = [];
 let rendered = null;
+let worldFilter = 'all';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -206,17 +207,20 @@ function worldUnlocked(w) {
 const LEVEL_INDEX = new Map();
 CAMPAIGN.forEach((levels, w) => levels.forEach((p, l) => LEVEL_INDEX.set(p.id, { w, l })));
 
-function firstOpen(w, challenges = true) {
-  return CAMPAIGN[w].findIndex((p) => !db.done[p.id] && (challenges || !p.ch));
+function firstOpen(w, from = 0) {
+  const levels = CAMPAIGN[w];
+  for (let k = 0; k < levels.length; k++) {
+    const l = (from + k) % levels.length;
+    if (!db.done[levels[l].id]) return l;
+  }
+  return -1;
 }
 
 function nextCampaignLevel() {
-  for (const challenges of [false, true]) {
-    for (let w = 0; w < CAMPAIGN.length; w++) {
-      if (!worldUnlocked(w)) continue;
-      const l = firstOpen(w, challenges);
-      if (l >= 0) return { w, l };
-    }
+  for (let w = 0; w < CAMPAIGN.length; w++) {
+    if (!worldUnlocked(w)) continue;
+    const l = firstOpen(w);
+    if (l >= 0) return { w, l };
   }
   return null;
 }
@@ -226,7 +230,6 @@ function parseLevel(id) {
 }
 
 function pips(p) {
-  if (p.ch) return `<span class="pips">${icon('flame')}</span>`;
   return `<span class="pips">${[1, 2, 3].map((n) => `<i class="${n <= (p.level || 1) ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
@@ -279,7 +282,7 @@ function homeScreen() {
   let label = 'Play';
   if (target) {
     const pl = parseLevel(target);
-    label = pl ? `${WORLDS[pl.w].name} · ${CAMPAIGN[pl.w][pl.l].ch ? 'Challenge' : 'Level'} ${pl.l + 1}` : GALLERY.find((g) => g.id === target)?.title ? 'Gallery puzzle' : 'Play';
+    label = pl ? `${WORLDS[pl.w].name} · Level ${pl.l + 1}` : GALLERY.find((g) => g.id === target)?.title ? 'Gallery puzzle' : 'Play';
   }
   const today = dateKey();
   const dailyDone = !!db.daily.history[today];
@@ -349,25 +352,26 @@ function worldScreen(key) {
   const W = WORLDS[w];
   let rules = [...new Set(CAMPAIGN[w].flatMap((p) => rulesOf(p)))];
   if (rules.length > 1) rules = rules.filter((r) => r !== 'classic');
-  const curL = firstOpen(w, false) >= 0 ? firstOpen(w, false) : firstOpen(w);
-  const regular = CAMPAIGN[w].filter((p) => !p.ch);
-  const tile = (p) => {
-    const l = CAMPAIGN[w].indexOf(p);
+  const curL = firstOpen(w);
+  const levels = CAMPAIGN[w];
+  const left = levels.filter((p) => !db.done[p.id]).length;
+  const onlyOpen = worldFilter === 'open' && left > 0;
+  const tile = (p, l) => {
     const d = db.done[p.id];
-    return `<button class="lvl ${d ? 'done' : ''} ${l === curL ? 'cur' : ''} ${p.ch ? 'chal' : ''}" data-go="play/${p.id}" aria-label="${p.ch ? 'Challenge' : 'Level'} ${l + 1}">
+    if (onlyOpen && d) return '';
+    return `<button class="lvl ${d ? 'done' : ''} ${l === curL ? 'cur' : ''}" data-go="play/${p.id}" aria-label="Level ${l + 1}">
       <b>${l + 1}</b>
       <small>${p.w}×${p.h}</small>
       ${pips(p)}
       ${d ? `<span class="lvl-badge">${d.h ? icon('check') : icon('star')}</span>` : ''}
     </button>`;
   };
-  const challenges = CAMPAIGN[w].filter((p) => p.ch);
-  const extra = regular.slice(BASE_REGULAR);
-  const tiles = `<div class="levels">${regular.slice(0, BASE_REGULAR).map(tile).join('')}</div>${
-    extra.length ? `<h3 class="section">More levels</h3><p class="muted small chal-note">A second lap, from easy to hard again.</p><div class="levels">${extra.map(tile).join('')}</div>` : ''
-  }${
-    challenges.length ? `<h3 class="section">Challenges</h3><p class="muted small chal-note">Optional: bigger, harder boards.</p><div class="levels">${challenges.map(tile).join('')}</div>` : ''
-  }`;
+  const nextBtn =
+    curL >= 0
+      ? `<button class="btn primary big next-open" data-go="play/${levels[curL].id}">${icon('play')}<span><small>Next unsolved</small>Level ${curL + 1} · ${levels[curL].w}×${levels[curL].h}</span></button>`
+      : `<p class="muted center">${icon('check', 'inline')} All ${levels.length} levels solved.</p>`;
+  const filter = left > 0 && left < levels.length ? `<div class="lvl-filter">${seg('show', [['all', `All ${levels.length}`], ['open', `Unsolved ${left}`]], onlyOpen ? 'open' : 'all')}</div>` : '';
+  const tiles = `${nextBtn}${filter}<div class="levels">${levels.map(tile).join('')}</div>`;
   const el = screen(
     'world',
     { title: W.name, parent: 'campaign' },
@@ -381,6 +385,13 @@ function worldScreen(key) {
   el.querySelector('.chips').addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
     if (b) ruleSheet(b.dataset.rule);
+  });
+  el.querySelector('.lvl-filter')?.addEventListener('click', (e) => {
+    const b = e.target.closest('.seg button');
+    if (!b) return;
+    worldFilter = b.dataset.v;
+    sfx.tap();
+    rerender();
   });
 }
 
@@ -474,6 +485,8 @@ const SIZES = [
   { id: 'm', label: '7×7', w: 7, h: 7 },
   { id: 'l', label: '9×9', w: 9, h: 9 },
   { id: 'xl', label: '9×13', w: 9, h: 13 },
+  { id: 'xxl', label: '12×12', w: 12, h: 12 },
+  { id: 'max', label: '15×15', w: 15, h: 15 },
 ];
 
 const ENDLESS_DEFAULT = { size: 'm', diff: 2, c: 2, nb: 'king', sym: '', wrap: false, silent: false, mystery: false, contrast: false, tally: false };
@@ -731,6 +744,34 @@ function howtoScreen() {
   void el;
 }
 
+function statsHtml() {
+  const camp = CAMPAIGN.flat();
+  const done = camp.filter((p) => db.done[p.id]);
+  const clean = done.filter((p) => !db.done[p.id].h).length;
+  const worlds = CAMPAIGN.filter((levels) => levels.every((p) => db.done[p.id])).length;
+  const days = Object.keys(db.daily.history).length;
+  const e = db.endless.solved || {};
+  const row = (label, value) => `<div class="stat"><b>${value}</b><span>${label}</span></div>`;
+  return `<div class="stats">
+    ${row('campaign levels', `${done.length} / ${camp.length}`)}
+    ${row('without hints', clean)}
+    ${row('worlds finished', `${worlds} / ${CAMPAIGN.length}`)}
+    ${row('pictures', `${GALLERY.filter((g) => db.done[g.id]).length} / ${GALLERY.length}`)}
+    ${row('daily puzzles', days)}
+    ${row('day streak', streak(db.daily.history))}
+    ${row('endless boards', (e[1] || 0) + (e[2] || 0) + (e[3] || 0))}
+  </div>`;
+}
+
+async function offlineReady() {
+  try {
+    if (!navigator.serviceWorker?.controller || !window.caches) return false;
+    const keys = (await caches.keys()).filter((k) => k.startsWith('huesweeper-'));
+    for (const k of keys) if (await (await caches.open(k)).match('./js/levels-data.js', { ignoreSearch: true })) return true;
+  } catch {}
+  return false;
+}
+
 function settingsScreen() {
   const s = db.settings;
   const pal = Object.entries(PALETTES)
@@ -739,7 +780,11 @@ function settingsScreen() {
   const el = screen(
     'settings',
     { title: 'Settings', parent: '' },
-    `<div class="card form">
+    `<div class="card form stats-card">
+      <h3>Your progress</h3>
+      ${statsHtml()}
+    </div>
+    <div class="card form">
       <h3>Theme</h3>
       ${seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], s.theme)}
       <h3>Colours</h3>
@@ -763,10 +808,15 @@ function settingsScreen() {
     <div class="card">
       <h3>App</h3>
       <div class="row wrap">${installButtonHtml()}<button class="btn danger reset-btn">${icon('restart')}Reset progress</button></div>
+      <p class="muted small offline-line" hidden>${icon('check', 'inline')} Ready to play offline: every level, the daily puzzle and Endless work without a connection.</p>
       <p class="muted small">Huesweeper version ${VERSION}. Progress stays on this device. A fan-made puzzle inspired by <i>ColorSweeper</i>. Font: Nunito (SIL OFL).</p>
     </div>`,
   );
-  const form = el.querySelector('.form');
+  offlineReady().then((ok) => {
+    const line = el.querySelector('.offline-line');
+    if (line && ok) line.hidden = false;
+  });
+  const form = el.querySelector('.form:not(.stats-card)');
   form.addEventListener('click', (e) => {
     const b = e.target.closest('.seg button');
     if (b) {
@@ -880,7 +930,7 @@ function playScreen(id) {
     if (!worldUnlocked(pl.w)) return go('campaign', true);
     mode = 'campaign';
     puzzle = CAMPAIGN[pl.w][pl.l];
-    title = `${WORLDS[pl.w].name} <span>· ${puzzle.ch ? 'Challenge ' : ''}${pl.l + 1}</span>`;
+    title = `${WORLDS[pl.w].name} <span>· ${pl.l + 1}</span>`;
     parent = worldRoute(pl.w);
     if (WORLDS[pl.w].tips) tip = WORLDS[pl.w].tips[pl.l] || '';
   } else if (id.startsWith('g-')) {
@@ -980,15 +1030,13 @@ function onWin(mode, id, puzzle, res, pl) {
     const wasUnlocked = pl.w + 1 < WORLDS.length && worldUnlocked(pl.w + 1);
     recordDone(id, res);
     const nowUnlocked = pl.w + 1 < WORLDS.length && worldUnlocked(pl.w + 1);
-    const next = CAMPAIGN[pl.w][pl.l + 1];
+    const nl = firstOpen(pl.w, pl.l + 1);
+    const next = nl >= 0 ? CAMPAIGN[pl.w][nl] : null;
     const nextWorld = pl.w + 1 < WORLDS.length && nowUnlocked ? pl.w + 1 : -1;
     const actions = [{ label: 'Levels', onClick: () => go(worldRoute(pl.w), true) }];
-    if (next && (!next.ch || puzzle.ch)) actions.push({ label: 'Next level', kind: 'primary', onClick: () => go(`play/${next.id}`, true) });
-    else {
-      if (next) actions.push({ label: 'Challenge', kind: nextWorld < 0 ? 'primary' : '', onClick: () => go(`play/${next.id}`, true) });
-      if (nextWorld >= 0) actions.push({ label: 'Next world', kind: 'primary', onClick: () => go(worldRoute(nextWorld), true) });
-      else if (!next) actions.push({ label: 'Campaign', kind: 'primary', onClick: () => go('campaign', true) });
-    }
+    if (next) actions.push({ label: 'Next level', kind: 'primary', onClick: () => go(`play/${next.id}`, true) });
+    else if (nextWorld >= 0) actions.push({ label: 'Next world', kind: 'primary', onClick: () => go(worldRoute(nextWorld), true) });
+    else actions.push({ label: 'Campaign', kind: 'primary', onClick: () => go('campaign', true) });
     show({
       title: pickCheer(),
       html: `${stats}${!wasUnlocked && nowUnlocked ? `<p class="unlock">${icon('lock')} New world unlocked: <b>${WORLDS[pl.w + 1].name}</b></p>` : ''}`,
