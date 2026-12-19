@@ -8,7 +8,7 @@ Each number counts how many of its neighbours share the number's own colour. Col
 
 ## Content
 
-- **Campaign**: 26 worlds × 60 levels (1,560). Each world is one list sorted from easiest to hardest, from 4×4 up to 15×15. Rules: mirror / point symmetry, 3 and 4 colours, silent givens, masks (hidden colour), contrast (count different colours), cross, diagonal, knight, per-number shapes, row/column tallies, wraparound, plus 6 mixed worlds. A second group adds outlined areas with totals, sight lines, no 2×2 squares, a connected colour, range clues and twin cells, plus one mixed world; it opens after 3 solves in the first world. Each world has a *Next unsolved* button and an unsolved-only filter. Worlds unlock after 3 solves; Settings can unlock everything.
+- **Campaign**: 31 worlds × 60 levels (1,860). Each world is one list sorted from easiest to hardest, from 4×4 up to 15×15. Rules: mirror / point symmetry, 3 and 4 colours, silent givens, masks (hidden colour), contrast (count different colours), cross, diagonal, knight, per-number shapes, row/column tallies, wraparound, plus 6 mixed worlds. Six more rules follow: outlined areas with totals, sight lines, no 2×2 squares, a connected colour, range clues and twin cells. The mixed worlds come last (12 of them). Each world has a *Next unsolved* button and an unsolved-only filter. Worlds unlock after 3 solves; Settings can unlock everything.
 - **Daily**: one seeded puzzle per day (same for everyone), a rule theme per weekday that alternates weekly, streaks, share text.
 - **Endless**: *Quick mix* (difficulty + allowed rules) or *Custom* (exact size up to 15×15, and rules).
 - **Gallery**: 32 picture puzzles that reveal pixel art.

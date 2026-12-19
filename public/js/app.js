@@ -206,7 +206,7 @@ function prereq(w) {
 }
 
 function worldUnlocked(w) {
-  return !!db.settings.unlockAll || w === 0 || worldSolved(prereq(w)) >= WORLD_UNLOCK;
+  return !!db.settings.unlockAll || w === 0 || worldSolved(prereq(w)) >= WORLD_UNLOCK || worldSolved(w) > 0;
 }
 
 const LEVEL_INDEX = new Map();
@@ -498,7 +498,8 @@ const ENDLESS_DEFAULT = { size: 'm', diff: 2, c: 2, nb: 'king', sym: '', wrap: f
 
 const MECHS = ['classic', 'c3', 'c4', 'mirror', 'rot', 'cross', 'diag', 'knight', 'shapes', 'wrap', 'silent', 'masks', 'contrast', 'tally', 'regions', 'sight', 'no22', 'conn', 'range', 'twins'];
 const MECH_GROUP = { c3: 'col', c4: 'col', mirror: 'sym', rot: 'sym', cross: 'nb', diag: 'nb', knight: 'nb', shapes: 'nb', sight: 'nb' };
-const MIX_DEFAULT = { diff: 2, allowed: MECHS.slice(), max: 2 };
+const MIX_DEFAULT = { diff: 2, allowed: MECHS.slice(), max: 2, v: 2 };
+const MECHS_V2 = ['regions', 'sight', 'no22', 'conn', 'range', 'twins'];
 const MIX_SIZES = {
   1: [[5, 5], [6, 6]],
   2: [[7, 7], [7, 8], [8, 8]],
@@ -511,6 +512,8 @@ function endlessOpts() {
 
 function mixOpts() {
   const m = { ...MIX_DEFAULT, ...(db.endless.mix || {}) };
+  if (db.endless.mix && !db.endless.mix.v) m.allowed = [...new Set([...m.allowed, ...MECHS_V2])];
+  m.v = 2;
   m.allowed = m.allowed.filter((x) => MECHS.includes(x));
   return m;
 }

@@ -30,11 +30,21 @@ const SCHEDULE_B = [
   { name: 'Saturday Prism', w: 8, h: 8, c: 3, diff: 3, contrast: true, sym: 'mirror' },
 ];
 
+const SCHEDULE_C = [
+  { name: 'Sunday Workshop', w: 9, h: 9, c: 2, diff: 3, regions: true, no22: true },
+  { name: 'Monday Districts', w: 7, h: 7, c: 2, diff: 2, regions: true },
+  { name: 'Tuesday Lighthouse', w: 8, h: 8, c: 2, diff: 3, nb: 'sight' },
+  { name: 'Wednesday No Squares', w: 8, h: 8, c: 2, diff: 3, no22: true },
+  { name: 'Thursday Mainland', w: 8, h: 8, c: 2, diff: 3, conn: true },
+  { name: 'Friday Roughly', w: 8, h: 8, c: 2, diff: 3, range: true },
+  { name: 'Saturday Twins', w: 8, h: 8, c: 2, diff: 3, twins: true },
+];
+
 export function dailyParams(key) {
   const date = keyToDate(key);
   const day = date.getDay();
   const week = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 + 4) / 7);
-  const { name, ...opts } = (week % 2 ? SCHEDULE_B : SCHEDULE)[day];
+  const { name, ...opts } = (key >= '2026-12-20' ? [SCHEDULE, SCHEDULE_B, SCHEDULE_C][(week + 1) % 3] : week % 2 ? SCHEDULE_B : SCHEDULE)[day];
   return { name, opts: { ...opts, seed: hashString(`daily:${key}`), attempts: 8 } };
 }
 

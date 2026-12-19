@@ -60,7 +60,7 @@ export class Game {
     const rules = rulesOf(this.p);
     root.innerHTML = `
       <div class="chips">${rules
-        .map((r) => `<button class="chip" data-rule="${r}">${RULE_INFO[r].label}${icon('info', 'chip-i')}</button>`)
+        .map((r) => `<button class="chip" data-rule="${r}">${RULE_INFO[r].label}${r === 'conn' || r === 'tally' ? swatch(0) : ''}${icon('info', 'chip-i')}</button>`)
         .join('')}</div>
       <div class="board-wrap"><div class="frame"><div class="board" role="grid" aria-label="Puzzle board"></div></div><button class="zoom-reset" aria-label="Show whole board" hidden>${icon('zoomOut')}</button></div>
       <div class="msg" aria-live="polite"></div>
@@ -127,7 +127,12 @@ export class Game {
       return;
     }
     const n = this.left();
-    this.setMsg(`${n} cell${n === 1 ? '' : 's'} left`);
+    let extra = '';
+    if (this.prep.conn) {
+      const g = colourGroups(this.board, this.p.w, this.p.h, 0).length;
+      if (g > 1) extra = ` \u00b7 ${swatch(0)} in ${g} pieces`;
+    }
+    this.setMsg(`${n} cell${n === 1 ? '' : 's'} left${extra}`);
   }
 
   destroy() {
@@ -226,9 +231,19 @@ export class Game {
       const t = prep.twins.find((q) => q.a === i || q.b === i);
       if (t) {
         el.insertAdjacentHTML('beforeend', `<b class="tw ${t.same ? 'same' : 'diff'}">${t.id}</b>`);
+        this.staticCls[i] += ' has-tw';
         (this.twEls ||= new Map()).set(i, el.lastChild);
       }
     }
+  }
+
+  pingTwin(i) {
+    if (!this.twEls?.has(i)) return;
+    const t = this.prep.twins.find((q) => q.a === i || q.b === i);
+    const el = this.twEls.get(t.a === i ? t.b : t.a);
+    el.classList.remove('ping');
+    void el.offsetWidth;
+    el.classList.add('ping');
   }
 
   buildTallies() {
@@ -556,6 +571,7 @@ export class Game {
     ch?.push([i, ov, nv, on, nn]);
     this.updateCell(i);
     if (nv !== ov) {
+      this.pingTwin(i);
       this.pop(i);
       if (nv >= 0) sfx.paint(nv);
       else sfx.clear();

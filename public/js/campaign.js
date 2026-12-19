@@ -19,7 +19,7 @@ const MIXED = [
 
 const cycle = (levels, mixes) => levels.map((l, i) => ({ ...l, ...mixes[i % mixes.length] }));
 
-export const GROUPS = { basics: 'Basics', rules: 'New rules', mixed: 'Mixed worlds', fresh: 'More rules' };
+export const GROUPS = { basics: 'Basics', rules: 'Rules', mixed: 'Mixed worlds' };
 
 export const WORLDS = [
   {
@@ -166,6 +166,7 @@ export const WORLDS = [
     key: 15,
     id: 'hall',
     group: 'mixed',
+    after: 14,
     name: 'Hall of Mirrors',
     tagline: 'Symmetry meets masks',
     rules: {},
@@ -242,8 +243,7 @@ export const WORLDS = [
   {
     key: 20,
     id: 'regions',
-    group: 'fresh',
-    after: 1,
+    group: 'rules',
     name: 'Districts',
     tagline: 'Outlined areas with their own totals',
     rules: { regions: true },
@@ -253,7 +253,7 @@ export const WORLDS = [
   {
     key: 21,
     id: 'sight',
-    group: 'fresh',
+    group: 'rules',
     name: 'Lighthouse',
     tagline: 'Numbers look along their row and column',
     rules: { nb: 'sight' },
@@ -263,7 +263,7 @@ export const WORLDS = [
   {
     key: 22,
     id: 'no22',
-    group: 'fresh',
+    group: 'rules',
     name: 'No Squares',
     tagline: 'No 2\u00d72 block of one colour',
     rules: { no22: true },
@@ -273,7 +273,7 @@ export const WORLDS = [
   {
     key: 23,
     id: 'conn',
-    group: 'fresh',
+    group: 'rules',
     name: 'Mainland',
     tagline: 'One colour stays in one piece',
     rules: { conn: true },
@@ -283,7 +283,7 @@ export const WORLDS = [
   {
     key: 24,
     id: 'range',
-    group: 'fresh',
+    group: 'rules',
     name: 'Roughly',
     tagline: 'Some numbers give a range',
     rules: { range: true },
@@ -293,7 +293,7 @@ export const WORLDS = [
   {
     key: 25,
     id: 'twins',
-    group: 'fresh',
+    group: 'rules',
     name: 'Twins',
     tagline: 'Lettered pairs match or differ',
     rules: { twins: true },
@@ -303,14 +303,68 @@ export const WORLDS = [
   {
     key: 26,
     id: 'workshop',
-    group: 'fresh',
+    group: 'mixed',
     name: 'Workshop',
     tagline: 'The newer rules, mixed',
     rules: {},
     intro: 'Boards that combine areas, sight lines, no-squares, ranges, twins and the connected colour.',
     levels: cycle(MIXED, [{ regions: true, no22: true }, { nb: 'sight', twins: true }, { range: true, conn: true }, { regions: true, twins: true, c: 3 }, { no22: true, range: true }, { nb: 'sight', regions: true }]),
   },
+  {
+    key: 27,
+    id: 'census',
+    group: 'mixed',
+    name: 'Census',
+    tagline: 'Areas counted twice',
+    rules: {},
+    intro: 'Area totals together with row and column tallies, a third colour or silent cells. Few numbers, lots of counting.',
+    levels: cycle(MIXED, [{ regions: true, tally: true }, { regions: true, silent: true }, { regions: true, c: 3 }, { regions: true, tally: true, mystery: true }]),
+  },
+  {
+    key: 28,
+    id: 'quilt',
+    group: 'mixed',
+    name: 'Quilt',
+    tagline: 'No squares, in patterns',
+    rules: {},
+    intro: 'The no-squares rule on symmetric boards, with three colours or with twins.',
+    levels: cycle(MIXED, [{ no22: true, sym: 'mirror' }, { no22: true, sym: 'rot' }, { no22: true, c: 3 }, { no22: true, twins: true }]),
+  },
+  {
+    key: 29,
+    id: 'rivers',
+    group: 'mixed',
+    name: 'Rivers',
+    tagline: 'One piece, odd counting',
+    rules: {},
+    intro: 'The first colour stays in one piece while numbers count sides, knight jumps, areas or tallies.',
+    levels: cycle(MIXED, [{ conn: true, nb: 'cross' }, { conn: true, nb: 'knight' }, { conn: true, regions: true }, { conn: true, tally: true }]),
+  },
+  {
+    key: 30,
+    id: 'haze',
+    group: 'mixed',
+    name: 'Haze',
+    tagline: 'Ranges on top of everything',
+    rules: {},
+    intro: 'Range clues combined with contrast, per-number shapes, masks or a third colour.',
+    levels: cycle(MIXED, [{ range: true, contrast: true }, { range: true, nb: 'mixed' }, { range: true, mystery: true }, { range: true, c: 3 }]),
+  },
+  {
+    key: 31,
+    id: 'fog',
+    group: 'mixed',
+    name: 'Fog',
+    tagline: 'Sight lines with less to see',
+    rules: {},
+    intro: 'Sight-line numbers with masks, a third colour, silent cells or a mirrored board.',
+    levels: cycle(MIXED, [{ nb: 'sight', mystery: true }, { nb: 'sight', c: 3 }, { nb: 'sight', silent: true }, { nb: 'sight', sym: 'mirror' }]),
+  },
 ];
+
+const ORDER = [1, 2, 3, 6, 11, 4, 5, 12, 7, 8, 9, 13, 14, 20, 21, 22, 23, 24, 25, 15, 16, 17, 18, 19, 10, 26, 27, 28, 29, 30, 31];
+WORLDS.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+
 
 export const BASE_LEVELS = 16;
 

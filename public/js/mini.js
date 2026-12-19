@@ -96,7 +96,7 @@ export function demo(rule, colors) {
       return miniBoard({ w: 4, colors, cells, size: 24, gap: 3 });
     }
     case 'sight': {
-      const sol = parseSol('10110 01011 00010 11001 10110'.replace(/\s/g, ''));
+      const sol = parseSol('10101 01011 10001 01100 10110'.replace(/\s/g, ''));
       const seen = new Set([11, 13, 7]);
       const cells = Array.from(sol, (c, i) => ({ c, src: i === 12, n: i === 12 ? 3 : undefined, hl: seen.has(i), dim: i !== 12 && !seen.has(i) }));
       return miniBoard({ w: 5, colors, cells, size: 20, gap: 3 });
@@ -128,8 +128,10 @@ export function demo(rule, colors) {
     }
     case 'twins': {
       const sol = [0, 1, 1, 1, 0, 0, 1, 1, 0];
-      const tag = { 0: 'A', 8: 'A', 2: '<s>B</s>', 3: '', 5: '<s>B</s>' };
-      const cells = sol.map((c, i) => ({ c, n: tag[i] ? `<span style="font-size:0.75em">${tag[i]}</span>` : undefined, hl: !!tag[i], dim: !tag[i] }));
+      const tag = { 0: ['A', 1], 8: ['A', 1], 2: ['B', 0], 5: ['B', 0] };
+      const badge = ([t, same]) =>
+        `<span style="display:grid;place-items:center;width:68%;height:68%;font-size:0.6em;box-shadow:inset 0 0 0 1.5px currentColor;border-radius:${same ? '50%' : '2px'};${same ? '' : 'background:linear-gradient(135deg,transparent 45%,color-mix(in srgb,currentColor 45%,transparent) 45% 55%,transparent 55%)'}">${t}</span>`;
+      const cells = sol.map((c, i) => ({ c, n: tag[i] ? badge(tag[i]) : undefined, dim: !tag[i] }));
       return miniBoard({ w: 3, colors, cells, size: 26, gap: 3 });
     }
     default:
