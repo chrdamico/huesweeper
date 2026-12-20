@@ -57,7 +57,7 @@ const gallery = PICTURES.map((pic) => {
   const id = `g-${pic.id}`;
   const was = existing.get(id);
   const sol = pictureSolution(pic);
-  if (was && was.sol === sol.join('') && good(was)) return was;
+  if (was && was.sol === sol.join('') && good(was)) return { ...was, title: pic.title, palette: pic.palette };
   replaced.push(`${id} (${was ? 'changed' : 'new'})`);
   for (let k = 0; k < 40; k++) {
     const p = generatePuzzle({

@@ -341,7 +341,7 @@ h3.section { margin: 8px 0 0; font-size: 18px; }
 .cell.mystery:not(.has-color) {
   background: repeating-linear-gradient(135deg, var(--blank) 0 calc(var(--cell) * 0.1), var(--stripe) calc(var(--cell) * 0.1) calc(var(--cell) * 0.2));
 }
-.cell.mystery:not(.has-color) .num { color: var(--ink); }
+.cell.mystery:not(.has-color) .num { color: var(--blank-ink, var(--ink)); }
 .cell.mystery.has-color .num { font-size: calc(var(--cell) * 0.44); }
 .cell.ok .num { opacity: 0.35; }
 .cell.err .num {
@@ -368,8 +368,8 @@ h3.section { margin: 8px 0 0; font-size: 18px; }
 .cell.sh-c { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 0h3v3.5H10v3H6.5V10h-3V6.5H0v-3h3.5z'/%3E%3C/svg%3E"); }
 .cell.sh-n { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 0h3.4v6.6H10V10H0z'/%3E%3C/svg%3E"); }
 .cell.sh-d { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 2.1 2.1 0 5 2.9 7.9 0 10 2.1 7.1 5 10 7.9 7.9 10 5 7.1 2.1 10 0 7.9 2.9 5z'/%3E%3C/svg%3E"); }
-.cell.mystery:not(.has-color) .notes::before { background: var(--ink); }
-.cell.mystery:not(.has-color) .notes::after { color: var(--ink); }
+.cell.mystery:not(.has-color) .notes::before { background: var(--blank-ink, var(--ink)); }
+.cell.mystery:not(.has-color) .notes::after { color: var(--blank-ink, var(--ink)); }
 :root { --ne: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0.5 2.6h9v1.7h-9zM0.5 5.7h9v1.7h-9z'/%3E%3Cpath d='M6.3 0 7.9 0.7 3.7 10 2.1 9.3z'/%3E%3C/svg%3E"); }
 .ne, .cell.inv .num::before, .hn.inv::before {
   content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-right: 0.06em; vertical-align: 0.32em;
@@ -745,3 +745,5 @@ textarea.code {
 .cell.clue.has-tw > .tw { width: auto; min-width: calc(var(--cell) * 0.36); padding: 0 2px; }
 .cell.clue.has-tw > .tw.same { border-radius: 999px; }
 .tw.diff::after { display: none; }
+
+.cell.blank:not(.has-color) > .tw { color: var(--blank-ink, var(--ink)); }

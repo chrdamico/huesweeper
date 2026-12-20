@@ -87,3 +87,9 @@ test('daily: every rule matters, for the next two years of puzzles', () => {
   }
   assert.deepEqual(bad, []);
 });
+
+import { allPaletteProblems } from '../tools/art/palette-check.mjs';
+
+test('every paint colour is clearly different from the others and from an empty cell, in both themes', () => {
+  assert.deepEqual(allPaletteProblems(), []);
+});

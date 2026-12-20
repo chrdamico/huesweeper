@@ -56,7 +56,7 @@ export class Game {
   mount(root) {
     this.root = root;
     root.classList.add('game');
-    applyPalette(root, this.opts.colors);
+    applyPalette(root, this.opts.colors.slice(0, this.p.c || 2));
     const rules = rulesOf(this.p);
     root.innerHTML = `
       <div class="chips">${rules
