@@ -19,13 +19,13 @@ const MIXED = [
 
 const cycle = (levels, mixes) => levels.map((l, i) => ({ ...l, ...mixes[i % mixes.length] }));
 
-export const GROUPS = { basics: 'Basics', rules: 'Rules', mixed: 'Mixed worlds' };
+export const GROUPS = { rules: '', mixed: 'Mixed worlds' };
 
 export const WORLDS = [
   {
     key: 1,
     id: 'basics',
-    group: 'basics',
+    group: 'rules',
     name: 'First Light',
     tagline: 'Two colours, eight neighbours',
     rules: {},
@@ -42,7 +42,7 @@ export const WORLDS = [
   {
     key: 2,
     id: 'mirror',
-    group: 'basics',
+    group: 'rules',
     name: 'Mirror',
     tagline: 'The picture is symmetric',
     rules: { sym: 'mirror' },
@@ -55,7 +55,7 @@ export const WORLDS = [
   {
     key: 3,
     id: 'trio',
-    group: 'basics',
+    group: 'rules',
     name: 'Trio',
     tagline: 'Three colours',
     rules: { c: 3 },
@@ -166,7 +166,6 @@ export const WORLDS = [
     key: 15,
     id: 'hall',
     group: 'mixed',
-    after: 14,
     name: 'Hall of Mirrors',
     tagline: 'Symmetry meets masks',
     rules: {},
@@ -362,7 +361,12 @@ export const WORLDS = [
   },
 ];
 
-const ORDER = [1, 2, 3, 6, 11, 4, 5, 12, 7, 8, 9, 13, 14, 20, 21, 22, 23, 24, 25, 15, 16, 17, 18, 19, 10, 26, 27, 28, 29, 30, 31];
+// Campaign order: gentle, easy-to-grasp rules first, the strange ones later,
+// then the mixed worlds from mild to wild.
+const ORDER = [
+  1, 2, 22, 6, 11, 14, 25, 3, 20, 4, 23, 24, 5, 12, 21, 8, 7, 9, 13,
+  15, 28, 18, 27, 26, 29, 16, 30, 31, 17, 19, 10,
+];
 WORLDS.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 
 

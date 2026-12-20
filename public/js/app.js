@@ -206,7 +206,10 @@ function prereq(w) {
 }
 
 function worldUnlocked(w) {
-  return !!db.settings.unlockAll || w === 0 || worldSolved(prereq(w)) >= WORLD_UNLOCK || worldSolved(w) > 0;
+  if (db.settings.unlockAll || w === 0 || worldSolved(prereq(w)) >= WORLD_UNLOCK) return true;
+  // A world you have reached before stays open, also when the order changes.
+  for (let v = w; v < WORLDS.length; v++) if (worldSolved(v) > 0) return true;
+  return false;
 }
 
 const LEVEL_INDEX = new Map();
@@ -325,7 +328,7 @@ function campaignScreen() {
   WORLDS.forEach((W, w) => {
     if (W.group !== group) {
       group = W.group;
-      html += `<h3 class="section">${GROUPS[group]}</h3>`;
+      if (GROUPS[group]) html += `<h3 class="section">${GROUPS[group]}</h3>`;
     }
     const open = worldUnlocked(w);
     const n = worldSolved(w);
