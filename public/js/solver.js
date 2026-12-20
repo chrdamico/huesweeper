@@ -590,7 +590,8 @@ function allSingle(dom) {
   return true;
 }
 
-export function solve(m, { maxLevel = 3, trace = null, dom = null } = {}) {
+// maxTrials: stop (unsolved) once more than this many what-if steps were needed.
+export function solve(m, { maxLevel = 3, trace = null, dom = null, maxTrials = Infinity } = {}) {
   if (!m.ctx) m.ctx = new Ctx(m);
   const ctx = m.ctx;
   const d = dom ? Uint8Array.from(dom) : m.dom0.slice();
@@ -600,6 +601,7 @@ export function solve(m, { maxLevel = 3, trace = null, dom = null } = {}) {
   ctx.trialStart = 0;
   let ok = true;
   let level = 1;
+  let trials = 0;
   for (let i = 0; i < m.N && ok; i++) {
     if (d[i] === 0) ok = false;
     const p = m.partner[i];
@@ -637,6 +639,11 @@ export function solve(m, { maxLevel = 3, trace = null, dom = null } = {}) {
       }
       if (r) {
         level = 3;
+        trials++;
+        if (trials > maxTrials) {
+          ok = false;
+          break;
+        }
         continue;
       }
     }
@@ -645,5 +652,5 @@ export function solve(m, { maxLevel = 3, trace = null, dom = null } = {}) {
   ctx.clearQ();
   ctx.trace = null;
   ctx.step = null;
-  return { ok, solved: ok && allSingle(d), dom: d, level };
+  return { ok, solved: ok && allSingle(d), dom: d, level, trials };
 }

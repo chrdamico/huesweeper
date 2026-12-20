@@ -502,6 +502,8 @@ const SIZES = [
   { id: 'max', label: '15×15', w: 15, h: 15 },
 ];
 
+// Hard boards may need a what-if step, but only a couple of them.
+const HARD_TRIALS = 2;
 const ENDLESS_DEFAULT = { size: 'm', diff: 2, c: 2, nb: 'king', sym: '', wrap: false, silent: false, mystery: false, contrast: false, tally: false, regions: false, range: false, twins: false, no22: false, conn: false };
 
 const MECHS = ['classic', 'c3', 'c4', 'mirror', 'rot', 'cross', 'diag', 'knight', 'shapes', 'wrap', 'silent', 'masks', 'contrast', 'tally', 'regions', 'sight', 'no22', 'conn', 'range', 'twins'];
@@ -543,7 +545,7 @@ function applyMech(o, id) {
 function mixParams(m) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const [w, h] = pick(MIX_SIZES[m.diff] || MIX_SIZES[2]);
-  const o = { w, h, c: 2, diff: m.diff, nb: 'king', sym: null, seed: newSeed(), attempts: 6 };
+  const o = { w, h, c: 2, diff: m.diff, maxTrials: HARD_TRIALS, nb: 'king', sym: null, seed: newSeed(), attempts: 6 };
   const weights = m.max === 1 ? [0.2, 0.8] : m.max === 2 ? [0.15, 0.45, 0.4] : [0.1, 0.3, 0.35, 0.25];
   let k = 0;
   let x = Math.random();
@@ -573,6 +575,7 @@ function customParams(o) {
     h: size.h,
     c: o.c,
     diff: o.diff,
+    maxTrials: HARD_TRIALS,
     nb: o.nb,
     sym: o.sym || null,
     wrap: o.wrap,

@@ -389,6 +389,17 @@ for (const W of WORLDS) {
 
 export const WORLD_UNLOCK = 3;
 
+// What a level may ask of the player, by its place in its world's list.
+//   first sixth   intro: every cell follows from one clue or one rule
+//   up to 2/3     comparing two clues is allowed, never a what-if
+//   last third    a few what-if steps ("suppose this were red...") at most
+// maxLevel is the solver level (1 single, 2 pair, 3 what-if).
+export function levelLimit(rank, total, cells) {
+  if (rank < Math.round(total / 6)) return { maxLevel: 1, maxTrials: 0 };
+  if (rank < Math.round((total * 2) / 3)) return { maxLevel: 2, maxTrials: 0 };
+  return { maxLevel: 3, maxTrials: cells > 100 ? 3 : 2 };
+}
+
 export function levelId(key, l) {
   return `w${key}-${l + 1}`;
 }

@@ -1,6 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { WORLDS, levelId, BASE_LEVELS } from '../public/js/campaign.js';
+import { WORLDS, levelId, BASE_LEVELS, levelLimit } from '../public/js/campaign.js';
+import { prepare } from '../public/js/board.js';
+import { buildModel, solve } from '../public/js/solver.js';
 import { PICTURES, pictureSolution } from '../public/js/pictures.js';
 import { generatePuzzle, verifyPuzzle, weakestRule, NEED } from '../public/js/generator.js';
 import { hashString } from '../public/js/rng.js';
@@ -35,7 +37,26 @@ function fresh(W, lv, id, target) {
   return found.sort((a, b) => Math.abs(Math.log((a.e + 5) / (target + 5))) - Math.abs(Math.log((b.e + 5) / (target + 5))))[0];
 }
 
+const needs = (p) => {
+  const r = solve(buildModel(prepare(p), p.kind, p.tl), { maxLevel: 3 });
+  return { level: r.level, trials: r.trials };
+};
+const within = (p, lim) => {
+  const n = needs(p);
+  return n.level <= lim.maxLevel && n.trials <= lim.maxTrials;
+};
+
+// A new puzzle for a slot whose current one asks too much for its place in the list.
+function calmer(W, lv, id, lim, round) {
+  for (let k = 0; k < 40; k++) {
+    const p = generatePuzzle({ c: 2, ...W.rules, ...lv, diff: lim.maxLevel, maxTrials: lim.maxTrials, seed: hashString(`${id}#calm${round}.${k}`), attempts: 12 });
+    if (good(p) && within(p, lim)) return { p, e: effort(p), id };
+  }
+  throw new Error(`no calm puzzle for ${id} (${JSON.stringify({ ...W.rules, ...lv, ...lim })})`);
+}
+
 const replaced = [];
+const calmed = [];
 const campaign = WORLDS.map((W) => {
   const out = W.levels.map((lv, n) => {
     const id = levelId(W.key, n);
@@ -48,16 +69,35 @@ const campaign = WORLDS.map((W) => {
     return { ...fresh(W, lv, id, was ? effort(was) : null), id };
   });
   const num = (o) => +o.id.split('-')[1];
-  out.sort((a, b) => a.e - b.e || a.p.w * a.p.h - b.p.w * b.p.h || num(a) - num(b));
+  const sort = () => out.sort((a, b) => a.e - b.e || a.p.w * a.p.h - b.p.w * b.p.h || num(a) - num(b));
+  sort();
+  // Every level must fit the limit of the place it ends up in. Replacing one
+  // changes its effort and so the order; repeat until nothing moves.
+  for (let round = 0; ; round++) {
+    if (round > 40) throw new Error(`${W.name}: levels do not settle`);
+    let changed = 0;
+    out.forEach((o, rank) => {
+      const lim = levelLimit(rank, out.length, o.p.w * o.p.h);
+      if (within(o.p, lim)) return;
+      const lv = W.levels[num(o) - 1];
+      Object.assign(o, calmer(W, lv, o.id, lim, round));
+      calmed.push(o.id);
+      changed++;
+    });
+    if (!changed) break;
+    sort();
+  }
   console.log(W.name.padEnd(16), out.map((o) => `${o.p.w}x${o.p.h}:${o.e}`).join(' '));
   return out.map((o) => pick(o.p, { id: o.id }));
 });
 
+// Pictures may need a few what-if steps, never a long run of them.
+const PICTURE_LIMIT = { maxLevel: 3, maxTrials: 3 };
 const gallery = PICTURES.map((pic) => {
   const id = `g-${pic.id}`;
   const was = existing.get(id);
   const sol = pictureSolution(pic);
-  if (was && was.sol === sol.join('') && good(was)) return { ...was, title: pic.title, palette: pic.palette };
+  if (was && was.sol === sol.join('') && good(was) && within(was, PICTURE_LIMIT)) return { ...was, title: pic.title, palette: pic.palette };
   replaced.push(`${id} (${was ? 'changed' : 'new'})`);
   for (let k = 0; k < 40; k++) {
     const p = generatePuzzle({
@@ -68,13 +108,15 @@ const gallery = PICTURES.map((pic) => {
       diff: pic.diff,
       seed: hashString(k ? `${pic.id}#${k}` : pic.id),
       attempts: 16,
+      maxTrials: PICTURE_LIMIT.maxTrials,
       ...(pic.rules || {}),
     });
-    if (p.sol === sol.join('') && good(p) && (!pic.rules?.sym || p.sym)) return pick(p, { id, title: pic.title, palette: pic.palette });
+    if (p.sol === sol.join('') && good(p) && within(p, PICTURE_LIMIT) && (!pic.rules?.sym || p.sym)) return pick(p, { id, title: pic.title, palette: pic.palette });
   }
   throw new Error(`no meaningful puzzle for picture ${pic.id}`);
 });
 
 writeFileSync(file, `export const CAMPAIGN = ${JSON.stringify(campaign)};\nexport const GALLERY = ${JSON.stringify(gallery)};\n`);
 console.log(`replaced or new: ${replaced.length}`, replaced.join(' '));
+console.log(`calmed (too demanding for their place): ${new Set(calmed).size}`);
 console.log('wrote', file, `${campaign.flat().length} levels, ${gallery.length} pictures, ${Date.now() - t0}ms`);

@@ -93,3 +93,32 @@ import { allPaletteProblems } from '../tools/art/palette-check.mjs';
 test('every paint colour is clearly different from the others and from an empty cell, in both themes', () => {
   assert.deepEqual(allPaletteProblems(), []);
 });
+
+import { levelLimit } from '../public/js/campaign.js';
+import { solve } from '../public/js/solver.js';
+
+const demands = (p) => solve(buildModel(prepare(p), p.kind, p.tl), { maxLevel: 3 });
+
+test('campaign: intro levels need one clue at a time, what-if steps come late and stay few', () => {
+  const bad = [];
+  CAMPAIGN.forEach((levels) => {
+    levels.forEach((p, rank) => {
+      const lim = levelLimit(rank, levels.length, p.w * p.h);
+      const r = demands(p);
+      if (r.level > lim.maxLevel || r.trials > lim.maxTrials) bad.push(`${p.id} at place ${rank + 1}: level ${r.level}, ${r.trials} what-ifs`);
+    });
+  });
+  assert.deepEqual(bad, []);
+});
+
+test('daily: a hard daily needs at most two what-if steps', () => {
+  for (let d = 21; d <= 31; d++) {
+    const p = generatePuzzle(dailyParams(`2026-12-${d}`).opts);
+    assert.ok(verifyPuzzle(p));
+    assert.ok(demands(p).trials <= 2, `2026-12-${d}`);
+  }
+});
+
+test('gallery: a picture needs at most three what-if steps', () => {
+  assert.deepEqual(GALLERY.filter((p) => demands(p).trials > 3).map((p) => p.id), []);
+});

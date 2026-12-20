@@ -59,3 +59,19 @@ every colour must appear. See `ruleNeeds` in `public/js/generator.js`.
   byte; only missing or failing levels are generated.
 - Endless uses the same generator, which retries nearby seeds and returns its
   best attempt, so a weak rule is possible there but rare.
+
+## What-if steps are rare and come late
+
+Some puzzles need a what-if step: suppose a cell has a colour, see the clues
+clash, conclude it has another colour. These are kept few (`levelLimit` in
+`public/js/campaign.js`, `maxTrials` in the generator and solver):
+
+- **Campaign**, by a level's place in its world: the first sixth are intros
+  where every cell follows from one clue or one rule; up to two thirds may need
+  comparing two clues but never a what-if; the last third may need at most 2
+  what-if steps (3 on boards over 100 cells). `npm run levels` replaces any
+  level that asks more than its place allows.
+- **Gallery**: at most 3 per picture. **Daily** (from 2026-12-21) and
+  **Endless** hard boards: at most 2.
+- `npm test` checks all of this.
+

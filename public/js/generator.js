@@ -125,7 +125,13 @@ function carve(prep, opts, rng) {
   const tally = !!prep.tally;
   const kind = new Array(N).fill('g');
   const tl = tally ? new Array(h + w).fill('1') : null;
-  const ok = () => solve(buildModel(prep, kind, tl), { maxLevel: diff }).solved;
+  // With a what-if budget the board is first carved so it needs no what-if at
+  // all; a second pass (below) then removes a few more clues within the budget.
+  const cap = opts.maxTrials;
+  const capped = cap != null && diff >= 3;
+  let lvl = capped ? 2 : diff;
+  let budget = Infinity;
+  const ok = () => solve(buildModel(prep, kind, tl), { maxLevel: lvl, maxTrials: budget }).solved;
   const nLines = tally ? h + w : 0;
   const nReg = prep.regions ? prep.regions.length : 0;
   const order = shuffle([...Array(N + nLines + nReg).keys()], rng);
@@ -164,6 +170,15 @@ function carve(prep, opts, rng) {
       if (ok()) continue;
     }
     kind[i] = 'g';
+  }
+  if (capped && cap > 0) {
+    lvl = 3;
+    budget = cap;
+    for (const i of shuffle([...Array(N).keys()], rng)) {
+      if (kind[i] !== 'g') continue;
+      kind[i] = '.';
+      if (!ok()) kind[i] = 'g';
+    }
   }
   return { kind, tl };
 }
@@ -280,7 +295,7 @@ function generateOnce(opts) {
     if (contrast) base.inv = randomInv(w * h, rng);
     if (tally) base.tally = true;
     const prep = prepare(base);
-    const { kind, tl } = carve(prep, { diff, silent, mystery, mysteryRate: opts.mysteryRate, silentRate: opts.silentRate }, rng);
+    const { kind, tl } = carve(prep, { diff, silent, mystery, mysteryRate: opts.mysteryRate, silentRate: opts.silentRate, maxTrials: opts.maxTrials }, rng);
     const res = solve(buildModel(prep, kind, tl), { maxLevel: diff });
     if (!res.solved) continue;
     const st = stats(kind);
@@ -290,9 +305,10 @@ function generateOnce(opts) {
     const regionUsed = !prep.regions || prep.regions.some((R) => R.shown);
     const rangeUsed = !base.rg || kind.some((k, i) => (k === 'g' || k === 'm') && prep.lo[i] !== prep.hi[i]);
     const featureOk = (!silent || st.p > 0) && (!mystery || st.m > 0) && contrastUsed && tallyUsed && regionUsed && rangeUsed;
-    const score = (res.level === diff ? 10000 : res.level * 1000) + (featureOk ? 5000 : 0) + st.blank * 10 + st.p + st.m;
+    const levelOk = res.level === diff || (opts.maxTrials != null && diff >= 3 && res.level === 2);
+    const score = (res.level === diff ? 10000 : res.level * 1000 + (levelOk ? 4000 : 0)) + (featureOk ? 5000 : 0) + st.blank * 10 + st.p + st.m;
     if (!best || score > best.score) best = { score, kind, tl, base, level: res.level, st, featureOk };
-    if (res.level === diff && featureOk) break;
+    if (levelOk && featureOk) break;
   }
   if (!best) return generateOnce({ ...opts, conn: false, no22: false, seed: seed + 1 });
   const p = { ...best.base, kind: best.kind.join(''), diff, level: best.level, seed };

@@ -47,6 +47,8 @@ export function dailyParams(key) {
   const { name, ...opts } = (key >= '2026-12-20' ? [SCHEDULE, SCHEDULE_B, SCHEDULE_C][(week + 1) % 3] : week % 2 ? SCHEDULE_B : SCHEDULE)[day];
   const out = { ...opts, seed: hashString(`daily:${key}`), attempts: 8 };
   if (key < '2026-12-20') out.need = 0;
+  // From this day on a hard daily needs at most two what-if steps.
+  if (key >= '2026-12-21') Object.assign(out, { maxTrials: 2, tries: 30 });
   return { name, opts: out };
 }
 
