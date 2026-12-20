@@ -45,52 +45,24 @@ export function colourDistance(a, b) {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
-export const BLANK_MIN = 24;
-const NEUTRALS = ['#14141B', '#2B2B38', '#3F4052', '#565870', '#70728A', '#8C8EA3', '#A9AABA', '#C6C5C9', '#E4DFD4', '#F4F1EA', '#FFFFFF'];
+// Every painted tile carries a thin rim in its own text colour (light on dark
+// paint, dark on light paint), so a painted cell never depends on its hue to
+// stand out from an empty one. RIM is how strong that rim is.
+export const RIM = 0.36;
 
-// The colour of an empty cell. The theme's own colour is kept when every paint
-// colour is clearly different from it; otherwise the neutral that is furthest
-// from all paint colours (and still visible on the page) is used instead.
-export function pickBlank(colors, themeBlank, pageBg) {
-  const clear = (c) => Math.min(...colors.map((k) => colourDistance(c, k)));
-  if (clear(themeBlank) >= BLANK_MIN) return themeBlank;
-  let best = themeBlank;
-  let bestScore = -1;
-  for (const c of NEUTRALS) {
-    const score = Math.min(clear(c), colourDistance(c, pageBg) * 3) - colourDistance(c, themeBlank) * 0.02;
-    if (score > bestScore) {
-      best = c;
-      bestScore = score;
-    }
-  }
-  return best;
-}
-
-function mix(a, b, t) {
+export function mix(a, b, t) {
   const pa = parseInt(a.slice(1), 16);
   const pb = parseInt(b.slice(1), 16);
   const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
   return `#${[16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('')}`;
 }
 
-export function applyPalette(el, colors) {
-  if (typeof getComputedStyle === 'function') {
-    for (const v of ['--blank', '--stripe', '--blank-ink']) el.style.removeProperty(v);
-    const css = getComputedStyle(document.documentElement);
-    const themeBlank = css.getPropertyValue('--blank').trim();
-    const pageBg = css.getPropertyValue('--bg').trim();
-    if (/^#[0-9a-f]{6}$/i.test(themeBlank) && /^#[0-9a-f]{6}$/i.test(pageBg)) {
-      const blank = pickBlank(colors, themeBlank, pageBg);
-      if (blank.toLowerCase() !== themeBlank.toLowerCase()) {
-        el.style.setProperty('--blank', blank);
-        el.style.setProperty('--stripe', mix(blank, textOn(blank), 0.16));
-        el.style.setProperty('--blank-ink', textOn(blank));
-      }
-    }
-  }
+export const rimOf = (c) => mix(c, textOn(c), RIM);
 
+export function applyPalette(el, colors) {
   colors.forEach((c, k) => {
     el.style.setProperty(`--c${k}`, c);
     el.style.setProperty(`--t${k}`, textOn(c));
+    el.style.setProperty(`--e${k}`, rimOf(c));
   });
 }
